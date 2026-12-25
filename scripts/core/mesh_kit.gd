@@ -11,6 +11,7 @@ var idx := PackedInt32Array()
 var xf := Transform3D.IDENTITY
 var pat := 0.0      # world shader pattern id
 var pv := 0.0       # per-vertex pattern parameter
+var flat: Array = []   # Rect2 of every slab laid on the ground, so grass can grow around it
 
 static var _world: ShaderMaterial
 static var _toon: StandardMaterial3D
@@ -72,6 +73,10 @@ func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, nn: Vector3, col: Colo
 	## a,b,d,e go around the quad; winding is fixed up from the normal.
 	if (b - a).cross(d - a).dot(nn) > 0.0:
 		var t := b; b = e; e = t
+	if nn == Vector3.UP and a.y > 0.0275 and a.y < 0.5:
+		var lo := (xf * a).min(xf * d)
+		var hi := (xf * a).max(xf * d)
+		flat.append(Rect2(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z))
 	var i := v.size()
 	_vert(a, nn, col); _vert(b, nn, col); _vert(d, nn, col); _vert(e, nn, col)
 	idx.append_array([i, i + 1, i + 2, i, i + 2, i + 3])

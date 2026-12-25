@@ -24,7 +24,7 @@ static func xp_for(l: int) -> int:
 	return 100 + l * 55
 
 # ---------------------------------------------------------------- districts
-# col/row index a 3x2 arrangement of 2x2-block districts.
+# col/row index a 3x2 arrangement of 4x4-block districts.
 const DISTRICTS := [
 	{"id": "north", "n": "Northside", "c": 0, "r": 0, "lvl": 0, "pay": 1.0, "col": Color("7fb069")},
 	{"id": "west", "n": "Westgate", "c": 0, "r": 1, "lvl": 5, "pay": 1.08, "col": Color("d9a05b")},
@@ -149,6 +149,13 @@ const ITEMS := {
 	"grabber": {"n": "Trash Grabber", "p": 20, "i": "tool", "c": Color("ff8a2a"), "lvl": 0},
 	"trash_bag": {"n": "Trash Bag", "p": 2, "i": "sack", "c": Color("30343a"), "lvl": 0},
 	"medkit": {"n": "Bandages", "p": 25, "i": "med", "c": Color("ffffff"), "lvl": 0},
+	"spray": {"n": "Spray Paint", "p": 25, "i": "can", "c": Color("ff5ac8"), "lvl": 0},
+	"sewer_key": {"n": "Sewer Key", "p": 350, "i": "key", "c": Color("a8935a"), "lvl": 2},
+	"grain": {"n": "Grain Bag", "p": 20, "i": "sack", "c": Color("d9b25a"), "lvl": 17},
+	"syringe": {"n": "Spore Syringe", "p": 60, "i": "stick", "c": Color("d9604c"), "lvl": 17},
+	"coffee": {"n": "Coffee", "p": 5, "i": "can", "c": Color("6b4326"), "lvl": 0},
+	"soup": {"n": "Soup of Regret", "p": 14, "i": "jar", "c": Color("c98a2e"), "lvl": 0},
+	"barrel": {"n": "Party Barrel", "p": 5000, "i": "tank", "c": Color("d6322f"), "lvl": 15},
 	"burger": {"n": "Gas Mart Burger", "p": 8, "i": "burger", "c": Color("d18a3c"), "lvl": 0},
 }
 
@@ -171,7 +178,24 @@ const STATIONS := {
 	"chem": {"n": "Goo Reactor", "p": 1000, "lvl": 20, "k": "chem", "c": Color("dfe6ea")},
 	"oven": {"n": "Candy Oven", "p": 1000, "lvl": 20, "k": "oven", "c": Color("c0c6cc")},
 	"cauldron": {"n": "Fizz Cauldron", "p": 3000, "lvl": 30, "k": "cauldron", "c": Color("565c64")},
-	"tv": {"n": "Tiny TV", "p": 150, "lvl": 0, "k": "deco", "c": Color("23262b")},
+	"tv": {"n": "Tiny TV", "p": 150, "lvl": 0, "k": "game", "mesh": "deco", "c": Color("23262b")},
+	"arcade": {"n": "Noodle Arcade", "p": 900, "lvl": 6, "k": "game", "mesh": "arcade", "c": Color("7a4fc0")},
+	"juke": {"n": "Jukebox", "p": 800, "lvl": 8, "k": "juke", "mesh": "juke", "c": Color("c0522d")},
+	"shelf1": {"n": "Small Storage Rack", "p": 40, "lvl": 0, "k": "store", "cap": 5, "mesh": "store", "c": Color("a3784a")},
+	"shelf2": {"n": "Large Storage Rack", "p": 90, "lvl": 5, "k": "store", "cap": 10, "mesh": "store", "c": Color("6d7278")},
+	"closet1": {"n": "Steel Closet", "p": 300, "lvl": 20, "k": "store", "cap": 15, "mesh": "closet", "c": Color("5a6a7a")},
+	"closet2": {"n": "Huge Steel Closet", "p": 900, "lvl": 23, "k": "store", "cap": 25, "mesh": "closet", "c": Color("38546e")},
+	"safe": {"n": "Raid-Proof Safe", "p": 500, "lvl": 10, "k": "store", "cap": 6, "proof": true, "mesh": "safe", "c": Color("30343a")},
+	"bigsprink": {"n": "Big Sprinkler", "p": 600, "lvl": 21, "k": "sprinkler", "reach": 5, "mesh": "sprinkler", "c": Color("ffcb3c")},
+	"pourer": {"n": "Soil Pourer", "p": 500, "lvl": 13, "k": "pourer", "mesh": "pourer", "c": Color("c98a2e")},
+	"spawn": {"n": "Spawn Station", "p": 400, "lvl": 17, "k": "spawn", "mesh": "spawn", "c": Color("dfe6ea")},
+	"toilet": {"n": "Toilet", "p": 120, "lvl": 0, "k": "toilet", "mesh": "toilet", "c": Color("eef0ee")},
+	"gtoilet": {"n": "Solid Gold Toilet", "p": 10000, "lvl": 25, "k": "toilet", "mesh": "toilet", "c": Color("ffcb3c")},
+	"fern": {"n": "Potted Fern", "p": 60, "lvl": 0, "k": "show", "mesh": "fern", "c": Color("b5613a")},
+	"lava": {"n": "Lava Lamp", "p": 90, "lvl": 0, "k": "show", "mesh": "lava", "c": Color("ff5a7a")},
+	"art": {"n": "Portrait of a Goose", "p": 250, "lvl": 4, "k": "show", "mesh": "art", "c": Color("5b8bd9")},
+	"gclock": {"n": "Grandfather Clock", "p": 1200, "lvl": 12, "k": "show", "mesh": "gclock", "c": Color("5a3a22")},
+	"goldbar": {"n": "Stack of Gold Bars", "p": 20000, "lvl": 30, "k": "show", "mesh": "goldbar", "c": Color("ffcb3c")},
 }
 
 const WEAPONS := {
@@ -204,34 +228,41 @@ const VEHICLES := {
 
 # lot = [blockI, blockJ, quadrant]  quadrant: 0 NW, 1 NE, 2 SW, 3 SE
 const PROPS := {
-	"motel": {"n": "Motel Room", "p": 75, "lot": [0, 0, 3], "slots": 6, "staff": 0, "cars": 0, "stash": 10, "size": [9, 8], "bank": false},
-	"sweat": {"n": "Sweatshop", "p": 800, "lot": [1, 2, 0], "slots": 10, "staff": 1, "cars": 0, "stash": 16, "size": [12, 10], "bank": false},
-	"bungalow": {"n": "Bungalow", "p": 6000, "lot": [0, 2, 1], "slots": 16, "staff": 5, "cars": 1, "stash": 24, "size": [16, 13], "bank": true},
-	"barn": {"n": "Barn", "p": 25000, "lot": [5, 0, 2], "slots": 24, "staff": 10, "cars": 2, "stash": 36, "size": [20, 16], "bank": true},
-	"ware": {"n": "Docks Warehouse", "p": 50000, "lot": [5, 2, 2], "slots": 30, "staff": 12, "cars": 2, "stash": 48, "size": [22, 18], "bank": true},
+	"motel": {"n": "Motel Room", "p": 75, "lot": [1, 1, 3], "slots": 6, "staff": 0, "cars": 0, "stash": 10, "size": [9, 8], "bank": false},
+	"sweat": {"n": "Sweatshop", "p": 800, "lot": [2, 6, 0], "slots": 10, "staff": 1, "cars": 0, "stash": 16, "size": [12, 10], "bank": false},
+	"bungalow": {"n": "Bungalow", "p": 6000, "lot": [1, 6, 1], "slots": 16, "staff": 5, "cars": 1, "stash": 24, "size": [16, 13], "bank": true},
+	"barn": {"n": "Barn", "p": 25000, "lot": [11, 1, 2], "slots": 24, "staff": 10, "cars": 2, "stash": 36, "size": [20, 16], "bank": true},
+	"storage": {"n": "Lock-N-Leave Unit", "p": 5000, "lot": [0, 5, 1], "slots": 8, "staff": 3, "cars": 0, "stash": 20, "size": [11, 9], "bank": false},
+	"office": {"n": "Sewer Office", "p": 10000, "lot": [-1, -1, 0], "at": Vector3(24, -40, -3), "slots": 10, "staff": 4, "cars": 0, "stash": 24, "size": [12, 10], "bank": false},
+	"manor": {"n": "Marmaduke Manor", "p": 100000, "lot": [4, 0, 3], "slots": 34, "staff": 12, "cars": 3, "stash": 60, "size": [24, 18], "bank": true, "beat": true},
+	"ware": {"n": "Docks Warehouse", "p": 50000, "lot": [11, 6, 2], "slots": 30, "staff": 12, "cars": 2, "stash": 48, "size": [22, 18], "bank": true},
 }
 const BIZ := {
-	"laundromat": {"n": "Suds & Duds Laundromat", "p": 4000, "cap": 2000, "lot": [1, 1, 3], "c": Color("6fc3d6")},
-	"post": {"n": "Harlow Bay Post Office", "p": 10000, "cap": 4000, "lot": [1, 3, 1], "c": Color("3f63a8")},
-	"carwash": {"n": "Bubble Bay Car Wash", "p": 20000, "cap": 6000, "lot": [2, 3, 3], "c": Color("e86fa0")},
-	"taco": {"n": "Taco Tornado", "p": 50000, "cap": 8000, "lot": [5, 1, 2], "c": Color("e8a13a")},
+	"laundromat": {"n": "Suds & Duds Laundromat", "p": 4000, "cap": 2000, "lot": [2, 2, 3], "c": Color("6fc3d6")},
+	"post": {"n": "Harlow Bay Post Office", "p": 10000, "cap": 4000, "lot": [2, 7, 1], "c": Color("3f63a8")},
+	"carwash": {"n": "Bubble Bay Car Wash", "p": 20000, "cap": 6000, "lot": [5, 7, 3], "c": Color("e86fa0")},
+	"clinic": {"n": "Bay Wellness Clinic", "p": 80000, "cap": 10000, "lot": [4, 3, 1], "c": Color("d6322f")},
+	"taco": {"n": "Taco Tornado", "p": 50000, "cap": 8000, "lot": [11, 2, 2], "c": Color("e8a13a")},
 }
 const SHOPS := {
-	"hardware": {"n": "Nuts & Bolts Hardware", "who": "Gus", "lot": [1, 0, 2], "h": [360, 1080], "c": Color("c0522d"), "stock": ["soil1", "soil2", "soil3", "substrate", "fertilizer", "speed_grow", "growth_boost", "pot1", "pot2", "pot3", "light1", "light2", "light3", "sprinkler", "rack", "bed", "ac", "pack1", "grabber", "trash_bag"]},
-	"hardware2": {"n": "Handy Hands Hardware", "who": "Bev", "lot": [0, 3, 1], "h": [360, 1080], "c": Color("4a7f4a"), "stock": ["soil1", "soil2", "soil3", "substrate", "fertilizer", "speed_grow", "growth_boost", "pot1", "pot2", "pot3", "light1", "light2", "light3", "sprinkler", "rack", "bed", "ac", "pack1", "grabber", "trash_bag"]},
-	"gas": {"n": "Gulp 'n' Go", "who": "Randy", "lot": [1, 0, 3], "h": [0, 1700], "c": Color("e8632b"), "stock": ["@mixers", "baggie", "jar", "medkit", "burger", "trash_bag"]},
-	"gas2": {"n": "Gulp 'n' Go Uptown", "who": "Sandy", "lot": [3, 1, 0], "h": [0, 1700], "c": Color("e8632b"), "stock": ["@mixers", "baggie", "jar", "medkit", "burger", "trash_bag"]},
-	"skate": {"n": "Grind House Boards", "who": "Pogo", "lot": [1, 1, 0], "h": [480, 1200], "c": Color("7a4fc0"), "stock": ["board1", "board2", "board3", "board4", "board5"]},
-	"pawn": {"n": "Second Chance Pawn", "who": "Mort", "lot": [1, 1, 1], "h": [480, 1200], "c": Color("b08d2e"), "stock": ["bat", "pan", "tv", "@sell"]},
-	"realty": {"n": "Rhonda's Realty", "who": "Rhonda", "lot": [2, 2, 1], "h": [480, 1200], "c": Color("2e8f8a"), "stock": ["@props"]},
-	"auto": {"n": "Wheelie Good Autos", "who": "Chip", "lot": [4, 1, 3], "h": [480, 1200], "c": Color("d6322f"), "stock": ["@cars"]},
-	"body": {"n": "The Dent Dentist", "who": "Lou", "lot": [3, 2, 3], "h": [360, 1200], "c": Color("5a6a7a"), "stock": ["@paint"]},
-	"clothes": {"n": "Fancy Pants Boutique", "who": "Coco", "lot": [2, 0, 3], "h": [480, 1200], "c": Color("d67bb0"), "stock": ["@clothes"]},
-	"barber": {"n": "Buzz Off Barbers", "who": "Snips", "lot": [3, 0, 2], "h": [480, 1200], "c": Color("e8e4da"), "stock": ["@hair"]},
-	"night": {"n": "Night Market Warehouse", "who": "", "lot": [4, 2, 3], "h": [1080, 1680], "c": Color("50565e"), "stock": []},
+	"hardware": {"n": "Nuts & Bolts Hardware", "who": "Gus", "lot": [2, 1, 2], "h": [360, 1080], "c": Color("c0522d"), "stock": ["soil1", "soil2", "soil3", "substrate", "fertilizer", "speed_grow", "growth_boost", "pot1", "pot2", "pot3", "light1", "light2", "light3", "sprinkler", "rack", "bed", "ac", "pack1", "grabber", "trash_bag", "spray", "shelf1", "shelf2", "closet1", "closet2", "safe", "bigsprink", "pourer", "spawn", "grain", "syringe", "toilet", "fern"]},
+	"hardware2": {"n": "Handy Hands Hardware", "who": "Bev", "lot": [1, 7, 1], "h": [360, 1080], "c": Color("4a7f4a"), "stock": ["soil1", "soil2", "soil3", "substrate", "fertilizer", "speed_grow", "growth_boost", "pot1", "pot2", "pot3", "light1", "light2", "light3", "sprinkler", "rack", "bed", "ac", "pack1", "grabber", "trash_bag", "spray", "shelf1", "shelf2", "closet1", "closet2", "safe", "bigsprink", "pourer", "spawn", "grain", "syringe", "toilet", "fern"]},
+	"gas": {"n": "Gulp 'n' Go", "who": "Randy", "lot": [2, 1, 3], "h": [0, 1700], "c": Color("e8632b"), "stock": ["@mixers", "baggie", "jar", "medkit", "burger", "trash_bag"]},
+	"gas2": {"n": "Gulp 'n' Go Uptown", "who": "Sandy", "lot": [6, 2, 0], "h": [0, 1700], "c": Color("e8632b"), "stock": ["@mixers", "baggie", "jar", "medkit", "burger", "trash_bag"]},
+	"skate": {"n": "Grind House Boards", "who": "Pogo", "lot": [2, 2, 0], "h": [480, 1200], "c": Color("7a4fc0"), "stock": ["board1", "board2", "board3", "board4", "board5"]},
+	"pawn": {"n": "Second Chance Pawn", "who": "Mort", "lot": [2, 2, 1], "h": [480, 1200], "c": Color("b08d2e"), "stock": ["bat", "pan", "tv", "sewer_key", "@sell"]},
+	"realty": {"n": "Rhonda's Realty", "who": "Rhonda", "lot": [5, 6, 1], "h": [480, 1200], "c": Color("2e8f8a"), "stock": ["@props"]},
+	"auto": {"n": "Wheelie Good Autos", "who": "Chip", "lot": [10, 2, 3], "h": [480, 1200], "c": Color("d6322f"), "stock": ["@cars"]},
+	"body": {"n": "The Dent Dentist", "who": "Lou", "lot": [6, 6, 3], "h": [360, 1200], "c": Color("5a6a7a"), "stock": ["@paint"]},
+	"clothes": {"n": "Fancy Pants Boutique", "who": "Coco", "lot": [5, 1, 3], "h": [480, 1200], "c": Color("d67bb0"), "stock": ["@clothes"]},
+	"barber": {"n": "Buzz Off Barbers", "who": "Snips", "lot": [6, 1, 2], "h": [480, 1200], "c": Color("e8e4da"), "stock": ["@hair"]},
+	"tattoo": {"n": "Ink & Regret Tattoos", "who": "Needles", "lot": [3, 6, 1], "h": [600, 1440], "c": Color("8a2f3a"), "stock": ["@tattoo"]},
+	"diner": {"n": "Greasy Gary's", "who": "Gary", "lot": [0, 1, 3], "h": [360, 1560], "c": Color("d6a03c"), "stock": ["burger", "coffee", "soup", "medkit"]},
+	"fancy": {"n": "Monsieur Fromage", "who": "Fromage", "lot": [7, 2, 2], "h": [600, 1200], "c": Color("b08d2e"), "stock": ["art", "lava", "fern", "gclock", "juke", "arcade", "gtoilet", "goldbar"]},
+	"night": {"n": "Night Market Warehouse", "who": "", "lot": [10, 6, 3], "h": [1080, 1680], "c": Color("50565e"), "stock": []},
 }
 const NIGHT_VENDORS := {
-	"arms": {"n": "Dutch (Weapons)", "stock": ["bat", "machete", "revolver", "m1911", "gold1911", "shotgun", "ammo_rev", "ammo_pis", "ammo_sho"]},
+	"arms": {"n": "Dutch (Weapons)", "stock": ["bat", "machete", "revolver", "m1911", "gold1911", "shotgun", "ammo_rev", "ammo_pis", "ammo_sho", "barrel"]},
 	"hire": {"n": "Philomena (Recruiter)", "stock": ["@staff"]},
 	"lux": {"n": "Quill (High-End Gear)", "stock": ["mix1", "mix2", "pack2", "press", "chem", "oven", "cauldron", "light3"]},
 }
@@ -254,20 +285,24 @@ const DEALERS := {
 	"otis": {"n": "Otis", "d": "up", "fee": 5000, "lvl": 46},
 }
 const CUST_NAMES := {
-	"north": ["Wendell", "Tammy Jo", "Big Phil", "Nadine", "Crispin", "Lorna"],
-	"west": ["Dale", "Peaches", "Vern", "Ruthie", "Skeeter", "Ximena"],
-	"down": ["Gordon", "Priya", "Lars", "Yolanda", "Theo", "Bernice"],
-	"docks": ["Salty Pete", "Magda", "Hook", "Ingrid", "Moe", "Oona"],
-	"burbs": ["Chad", "Karen-Ann", "Todd", "Melody", "Preston", "Ashleigh"],
-	"up": ["Sir Nigel", "Genevieve", "Barnaby", "Clementine", "Rutherford", "Vivienne"],
+	"north": ["Wendell", "Tammy Jo", "Big Phil", "Nadine", "Crispin", "Lorna", "Beau", "Dottie", "Earl", "Winona"],
+	"west": ["Dale", "Peaches", "Vern", "Ruthie", "Skeeter", "Ximena", "Cooter", "Flo", "Jeb", "Rosalind"],
+	"down": ["Gordon", "Priya", "Lars", "Yolanda", "Theo", "Bernice", "Marcel", "Agnes", "Desmond", "Keiko"],
+	"docks": ["Salty Pete", "Magda", "Hook", "Ingrid", "Moe", "Oona", "Barnacle Bill", "Greta", "Sven", "Lola"],
+	"burbs": ["Chad", "Karen-Ann", "Todd", "Melody", "Preston", "Ashleigh", "Brad", "Tiffani", "Coach Dan", "Meredith"],
+	"up": ["Sir Nigel", "Genevieve", "Barnaby", "Clementine", "Rutherford", "Vivienne", "Percival", "Octavia", "Lord Pudding", "Beatrix"],
 }
 const DROPS := [
-	{"n": "behind Nuts & Bolts", "lot": [1, 0, 2], "o": Vector3(-11, 0, 10)},
-	{"n": "Westgate warehouse wall", "lot": [1, 2, 3], "o": Vector3(12, 0, -9)},
-	{"n": "behind the chapel", "lot": [4, 3, 0], "o": Vector3(-10, 0, 11)},
-	{"n": "under the west overpass", "lot": [0, 3, 2], "o": Vector3(-12, 0, 8)},
-	{"n": "behind Gulp 'n' Go", "lot": [1, 0, 3], "o": Vector3(11, 0, 10)},
-	{"n": "canal wall by the garage", "lot": [3, 3, 2], "o": Vector3(-11, 0, -11)},
+	{"n": "behind Nuts & Bolts", "lot": [2, 1, 2], "o": Vector3(-11, 0, 10)},
+	{"n": "Westgate warehouse wall", "lot": [2, 6, 3], "o": Vector3(12, 0, -9)},
+	{"n": "behind the chapel", "lot": [10, 7, 0], "o": Vector3(-10, 0, 11)},
+	{"n": "under the west overpass", "lot": [1, 7, 2], "o": Vector3(-12, 0, 8)},
+	{"n": "behind Gulp 'n' Go", "lot": [2, 1, 3], "o": Vector3(11, 0, 10)},
+	{"n": "behind the diner in Northside", "lot": [0, 1, 3], "o": Vector3(-12, 0, -12)},
+	{"n": "in the hedge at the Wellness Clinic", "lot": [4, 3, 1], "o": Vector3(12.5, 0, 12)},
+	{"n": "behind Monsieur Fromage", "lot": [7, 2, 2], "o": Vector3(12, 0, -12)},
+	{"n": "round the back of the casino", "lot": [7, 5, 2], "o": Vector3(-12.8, 0, -12)},
+	{"n": "canal wall by the garage", "lot": [6, 7, 2], "o": Vector3(-11, 0, -11)},
 ]
 const QUESTS := [
 	{"t": "Buy the Motel Room ($75) at its door", "k": "own_motel", "xp": 40, "r": 50},
@@ -289,8 +324,28 @@ const QUESTS := [
 	{"t": "Hire an employee at the Night Market", "k": "hire", "xp": 200, "r": 500},
 	{"t": "Buy a front business to launder cash", "k": "biz", "xp": 300, "r": 1000},
 	{"t": "Survive a police raid", "k": "raid", "xp": 500, "r": 2500},
+	{"t": "Buy spray paint and tag a graffiti wall", "k": "tag", "xp": 150, "r": 250},
+	{"t": "Push the Marmaduke Boys out of Northside", "k": "clear_north", "xp": 400, "r": 1500},
+	{"t": "Get a Sewer Key (Second Chance Pawn) and climb down a manhole", "k": "sewer", "xp": 200, "r": 500},
+	{"t": "Win something at the Lucky Duck Casino", "k": "casino", "xp": 150, "r": 777},
+	{"t": "Clear every district, then blow up Marmaduke Manor", "k": "beat", "xp": 3000, "r": 25000},
 	{"t": "Own the Docks Warehouse", "k": "own_ware", "xp": 1000, "r": 10000},
 ]
+
+# ---------------------------------------------------------------- casino, sewer, special customers
+const CASINO := [7, 5, 2]
+const MIKE := ["spores", "syringe", "grain", "substrate", "bed", "spawn", "ac"]
+const GROUPS := {
+	"drum": {"n": "The Drum Circle", "line": ["bot"], "love": ["foggy", "thought", "calorie", "sneaky"], "pay": 1.15, "q": 1, "say": ["Everything is connected, man.", "The bongos chose you.", "Barefoot is a mindset."], "shirt": ["c9983c", "4f8a5b", "bd7140", "6d5290"]},
+	"hogs": {"n": "Thunder Hogs MC", "line": ["lab", "bot"], "love": ["spicy", "energizing", "electrifying", "athletic"], "pay": 1.25, "q": 2, "say": ["Nice moped. Kidding. No it isn't.", "The Hogs remember.", "Don't touch the bike."], "shirt": ["26262c", "33393f", "1f2024", "4a1f26"]},
+	"yacht": {"n": "Bay Yacht Club", "line": ["lab", "fun", "bot"], "love": ["glowing", "bright_eyed", "anti_gravity", "ginger"], "pay": 1.6, "q": 3, "say": ["Is it locally sourced?", "Daddy owns the boat. The big one.", "Charge it. Oh. Cash. How rustic."], "shirt": ["e6e2d6", "c9d6da", "d97bb0", "5b8bd9"]},
+	"mime": {"n": "The Traveling Mimes", "line": ["fun", "bot"], "love": ["shrinking", "long_faced", "sneaky", "balding"], "pay": 1.35, "q": 2, "say": ["...", "(trapped in a box)", "(walks against wind)"], "shirt": ["eef0ee", "26262c", "eef0ee", "26262c"]},
+}
+const TATTOOS := ["None", "Barbed Wire", "Stars", "Lightning", "Face Lines", "Flames"]
+const TIPS := ["Crouch behind someone and you can pick their pocket, sweetie. Not that I ever did.", "Tag over the Marmaduke graffiti. Every wall you take hurts them.",
+	"Deals in the rain pay ten percent extra. Umbrellas are for quitters.", "Plants want water and light. So do I.", "Put your good stuff in a Raid-Proof Safe. Cops can't crack them.",
+	"The Supplier takes IOUs. Pay within five days or his nephews visit.", "Mushrooms grow wild in the sewers. Do not eat the glowing one. Actually, do.", "Special customers show up some afternoons. They buy big.",
+	"See a ladder on a building? Climb it. Cops hate stairs.", "Assign customers to your dealers in the Dealers app. Delegate, dear."]
 
 static func info(id: String) -> Dictionary:
 	if ITEMS.has(id): return ITEMS[id]
@@ -321,10 +376,23 @@ static func district(id: String) -> Dictionary:
 
 # World geometry helpers shared by the city builder, map and AI.
 const S := 72.0
-const COLS := 6
-const ROWS := 4
-const HX := 216.0
-const HZ := 144.0
+const COLS := 12
+const ROWS := 8
+const HX := 432.0
+const HZ := 288.0
+const D := 4                 # blocks along each side of a district
+const OC := [1, 1, 2]        # where the original 2x2 heart of each district sits inside it
+const OR := [1, 2]
+
+static func heart(d: Dictionary) -> Vector2i:
+	return Vector2i(d.c * D + OC[d.c], d.r * D + OR[d.r])
+
+static func from_v1(p: Vector3) -> Vector3:
+	## Saves from the small 6x4 town: keep people, cars and pins next to the same buildings.
+	var i := clampi(int((p.x + 216.0) / S), 0, 5)
+	var j := clampi(int((p.z + 144.0) / S), 0, 3)
+	var old := Vector3(-216.0 + S * (i + 0.5), 0, -144.0 + S * (j + 0.5))
+	return p - old + block_center(i / 2 * D + i % 2 + OC[i / 2], j / 2 * D + j % 2 + OR[j / 2])
 
 static func block_center(i: int, j: int) -> Vector3:
 	return Vector3(-HX + S * (i + 0.5), 0, -HZ + S * (j + 0.5))
@@ -337,8 +405,8 @@ static func lot_face(l: Array) -> float:
 	return -1.0 if int(l[2]) < 2 else 1.0   # which Z direction the front looks at
 
 static func district_at(p: Vector3) -> Dictionary:
-	var c := clampi(int((p.x + HX) / (S * 2)), 0, 2)
-	var r := clampi(int((p.z + HZ) / (S * 2)), 0, 1)
+	var c := clampi(int((p.x + HX) / (S * D)), 0, 2)
+	var r := clampi(int((p.z + HZ) / (S * D)), 0, 1)
 	for d in DISTRICTS:
 		if d.c == c and d.r == r: return d
 	return DISTRICTS[0]

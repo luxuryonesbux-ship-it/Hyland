@@ -60,6 +60,8 @@ static func rand_look(seed_: int, role := "civ") -> Dictionary:
 		"cop": l.merge({"body": "cop", "shirt": Color("2f456f"), "pants": Color("20273a"), "hat": "policecap", "beard": ["", "stache", "", "stache"][r.randi() % 4], "hair": "short"}, true)
 		"swat": l.merge({"body": "swat", "shirt": Color("23272d"), "pants": Color("23272d"), "hat": "helmet", "beard": "", "hair": ""}, true)
 		"goon": l.merge({"body": "goon", "shirt": Color("4a1f26"), "pants": Color("1f2024"), "hat": "bandana", "brow": -0.3, "hair": ""}, true)
+		"rival": l.merge({"body": "goon", "shirt": Color("5a2f86"), "pants": Color("26262c"), "hat": ["bandana", "beanie"][r.randi() % 2], "brow": -0.25, "hair": ""}, true)
+		"gremlin": l.merge({"body": "man_big", "skin": Color("6fa04a"), "shirt": Color("4a4f34"), "pants": Color("3a3026"), "hat": "", "hair": "", "beard": "", "brow": -0.35, "tall": 0.56, "wide": 1.18}, true)
 		"dealer": l.merge({"body": "man_hood", "shirt": Color("352d45"), "hat": "beanie"}, true)
 		"clerk": if not fem: l.body = "man_big" if r.randf() < 0.5 else "man_tee"
 	if role in ["man_tee", "man_hood", "woman", "man_big"]: l.body = role
@@ -143,7 +145,7 @@ func _dress(l: Dictionary) -> void:
 	var top: String = l.get("hat", "")
 	if top == "": top = l.get("hair", "")
 	if top != "" and Models.has_model(top):
-		var tint: Color = l.hc if l.get("hat", "") == "" else {"beanie": l.shirt.darkened(0.3), "bucket": l.shirt.lightened(0.15), "bandana": Color("9c2430"), "policecap": Color("1c2844"), "helmet": Color("20242a")}.get(top, l.shirt)
+		var tint: Color = l.hc if l.get("hat", "") == "" else {"beanie": l.shirt.darkened(0.3), "bucket": l.shirt.lightened(0.15), "bandana": Color("9c2430") if l.shirt != Color("5a2f86") else Color("7a3fc0"), "policecap": Color("1c2844"), "helmet": Color("20242a")}.get(top, l.shirt)
 		hair_n = MeshKit.inst(Models.get_model(top, [tint]), part.head, Vector3(0, -1.55, -0.012))
 	if l.get("beard", "") != "" and Models.has_model(l.beard):
 		beard_n = MeshKit.inst(Models.get_model(l.beard, [l.hc]), part.head, Vector3(0, -1.55, -0.012), false)

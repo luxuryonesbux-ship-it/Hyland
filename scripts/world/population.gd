@@ -21,16 +21,17 @@ func find(name_: String) -> NPC:
 	return null
 
 func _ring(mn: float, mx: float) -> Vector3:
-	var ids: PackedInt64Array = Game.world.city.astar.get_point_ids()
-	for k in 24:
-		var p: Vector3 = Game.world.city.astar.get_point_position(ids[randi() % ids.size()])
-		var d := p.distance_to(Game.player.global_position)
+	var pp: Vector3 = Game.player.global_position
+	for k in 12:      # aim for a point in the ring, then snap it to the nearest pavement corner
+		var a := randf() * TAU
+		var p: Vector3 = Game.world.city.astar.get_point_position(Game.world.city.astar.get_closest_point(Vector3(pp.x, 0, pp.z) + Vector3(cos(a), 0, sin(a)) * lerpf(mn, mx, randf())))
+		var d := p.distance_to(pp)
 		if d > mn and d < mx: return p + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
 	return Vector3.INF
 
 func reset() -> void:
 	for n in get_tree().get_nodes_in_group("npc"):
-		if n.role in ["civ", "cop", "swat", "goon"]: n.queue_free()
+		if n.role in ["civ", "cop", "swat", "goon", "rival", "gremlin"]: n.queue_free()
 
 func _process(delta: float) -> void:
 	if Game.player == null: return
@@ -38,6 +39,7 @@ func _process(delta: float) -> void:
 	if _t > 0.0: return
 	_t = 0.45
 	var pp: Vector3 = Game.player.global_position
+	if pp.y < -10.0: return
 	var night := Game.is_night()
 	var nc := 0
 	var np := 0
@@ -52,7 +54,7 @@ func _process(delta: float) -> void:
 		elif n.t > 45.0 or d > 90.0:
 			if is_instance_valid(n.rag): Fx.rags.erase(n.rag); n.rag.queue_free()
 			n.queue_free()
-	var want := int(civs * (0.45 if night else 1.0) * (0.6 if Game.weather == "rain" else 1.0))
+	var want := int(civs * (0.45 if night else 1.0) * (0.6 if Game.weather in Events.RAINY else 1.0))
 	for k in 2:
 		if nc >= want: break
 		var p := _ring(28.0 if Game.running else 0.0, 88.0)
@@ -92,7 +94,7 @@ func _process(delta: float) -> void:
 			if v.global_position.distance_to(pp) > 125.0: v.queue_free()
 		elif v.ai == "" and v.owned < 0 and v.driver == null and v.global_position.distance_to(pp) > 80.0: v.queue_free()
 	if ct < (cars if not night else 4):
-		var g := Vector2i(randi() % (Data.COLS + 1), randi() % (Data.ROWS + 1))
+		var g := Vector2i(clampi(roundi((pp.x + Data.HX) / Data.S) + randi_range(-2, 2), 0, Data.COLS), clampi(roundi((pp.z + Data.HZ) / Data.S) + randi_range(-2, 2), 0, Data.ROWS))
 		var d := Vehicle.cross_pos(g).distance_to(pp)
 		if d > 60.0 and d < 118.0:
 			var dirs: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].filter(func(q): var e: Vector2i = g + q; return e.x >= 0 and e.y >= 0 and e.x <= Data.COLS and e.y <= Data.ROWS)

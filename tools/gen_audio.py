@@ -81,3 +81,26 @@ cr = sin(d, 4300) * (np.sin(2 * np.pi * 17 * T(d)) > 0.2) * (np.sin(2 * np.pi * 
 save_raw("amb_night", loop(wind * 0.5 + traf * 0.3 + cr), 0.4)
 save_raw("rain", loop(hp(lp(N(4.0), 5200), 700)), 0.35)
 print("ok", len(os.listdir(OUT)))
+# thunder + jukebox tracks
+d = 4.0; save("thunder", mix(d, (0, hp(N(0.25), 1500) * env(0.25, 14) * 0.8), (0.03, lp(lp(N(d - .1), 170 + 500 * np.exp(-T(d - .1) * 3)), 260) * env(d - .1, 1.1) * (0.6 + 0.4 * np.sin(T(d - .1) * 9) * np.sin(T(d - .1) * 2.3)) * 9)), 0.9)
+def song(name, bpm, chords, bass, lead, wave_, swing=0.0):
+    b = 60 / bpm; L = b * 32; y = np.zeros(int(SR * L) + SR)
+    def put(t, x, g):
+        i = int(t * SR); n = min(len(x), len(y) - i); y[i:i + n] += x[:n] * g
+    hz = lambda m: 440 * 2 ** ((m - 69) / 12)
+    kick = sin(0.22, 48 + 120 * np.exp(-T(0.22) * 34)) * env(0.22, 13); sn = hp(N(0.16), 1400) * env(0.16, 24); hat = hp(N(0.04), 6000) * env(0.04, 90)
+    for q in range(32):
+        c = chords[q // 4 % len(chords)]
+        if q % 2 == 0:
+            for m in c: put(q * b, sum(np.sin(2 * np.pi * hz(m) * k * T(b * 1.9) * (1 + 0.0015 * (k - 1))) / k ** 1.6 for k in (1, 2, 3)) * np.minimum(1, T(b * 1.9) * 30) * env(b * 1.9, 1.6), 0.085)
+        for e, m in enumerate(bass[q % len(bass)]):
+            if m is not None: put((q + e * 0.5) * b, wave_(hz(c[0] - 24 + m), b * 0.48) * env(b * 0.48, 5), 0.30)
+        m = lead[q % len(lead)]
+        if m is not None: put((q + (0.5 if q % 3 == 2 else 0)) * b, (np.sin(2 * np.pi * hz(m) * T(b * 0.9) + 0.25 * np.sin(2 * np.pi * 5.5 * T(b * 0.9)))) * np.minimum(1, T(b * 0.9) * 60) * env(b * 0.9, 3.2), 0.16)
+        put(q * b, kick, 0.75 if q % 4 in (0, 2) else 0.0); put(q * b, sn, 0.30 if q % 4 in (1, 3) else 0.0)
+        for e in (0, 0.5 + swing): put((q + e) * b, hat, 0.10)
+    n = int(SR * L); y[:len(y) - n] += y[n:]; save_raw(name, np.tanh(y[:n] * 0.9), 0.55)
+sq = lambda f, d: np.tanh(np.sin(2 * np.pi * f * T(d)) * 2.2); tri = lambda f, d: np.sin(2 * np.pi * f * T(d)) + 0.12 * np.sin(6 * np.pi * f * T(d))
+song("tune1", 112, [(57, 60, 64), (53, 57, 60), (48, 52, 55), (55, 59, 62)], [(0, 12), (0, None), (7, 12), (0, 7)], [76, None, 72, 74, 76, 79, None, 74, 72, None, 69, 72, 74, None, 71, None], sq)
+song("tune2", 134, [(52, 55, 59), (52, 55, 59), (57, 60, 64), (55, 59, 62)], [(0, 0), (12, 0), (0, 3), (5, 7)], [None, 71, 74, 76, None, 79, 76, None, 74, 76, 71, None, None, 67, 69, 71], sq)
+song("tune3", 78, [(50, 53, 57, 60), (55, 58, 62, 65), (48, 52, 55, 59), (57, 61, 64, 67)], [(0, None), (7, 0), (0, None), (5, 7)], [69, 72, None, 74, None, 72, 69, None, 67, None, 65, 67, 64, None, None, None], tri, 0.14)

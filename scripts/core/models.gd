@@ -6,6 +6,7 @@ static var _mesh := {}
 static var _mat := {}
 static var _tex := {}
 static var _ps: Shader
+const HAIR := ["short", "curly", "swept", "long", "bun", "sides", "beard", "stache"]
 
 static func has_model(n: String) -> bool: return ResourceLoader.exists("res://assets/models/%s.res" % n)
 
@@ -32,6 +33,7 @@ static func mat(n: String, tints: Array = []) -> ShaderMaterial:
 		if tex(n + "_m"):
 			m.set_shader_parameter("tex_m", tex(n + "_m"))
 			m.set_shader_parameter("has_m", true)
+		if n in HAIR: m.set_shader_parameter("hair", true)
 		for i in tints.size(): m.set_shader_parameter("t%d" % i, tints[i])
 		_mat[k] = m
 	return _mat[k]

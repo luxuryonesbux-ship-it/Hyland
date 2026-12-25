@@ -59,6 +59,8 @@ func setup(role_: String, seed_: int, name_ := "") -> NPC:
 		"cop": hp = 120; weapon = "baton"; loot = randi_range(20, 90)
 		"swat": hp = 170; weapon = "shotgun"; loot = randi_range(150, 400)
 		"goon": hp = 110; weapon = ["bat", "machete", "revolver"][randi() % 3]; loot = randi_range(80, 320); state = "chase"
+		"rival": hp = 110; loot = randi_range(70, 260)
+		"gremlin": hp = 45; loot = randi_range(5, 40); state = "chase"; walk_spd = 3.0
 		"clerk": state = "static"; hp = 150
 		"staff": state = "work"
 		"dealer": state = "static"
@@ -137,18 +139,21 @@ func down(zone: String, dir: Vector3, force: float, lethal: bool, heavy: bool, b
 			for i in range(Game.S.orders.size() - 1, -1, -1):
 				if Game.S.orders[i].c == nm: Game.S.orders.remove_at(i)
 		if role == "goon": Game.add_xp(60)
+		if Game.events: Game.events.on_down(self)
 	if raid and Game.police: Game.police.raid_down()
 
 func _react() -> void:
 	if role in ["cop", "swat"]: return
 	if role == "clerk" and nm != "arms": rig.pose = "hands"; say("Take it easy!"); return
 	if role in ["staff", "dealer"]: say("Ow! We're on the same team!"); return
-	if nm == "arms" or role == "goon": angry = true; state = "chase"; return
+	if role == "rival": weapon = ["bat", "machete", "bat"][randi() % 3]; rig.hold(Props.get_mesh(weapon)); last_seen = Game.player.global_position; say("You're dead, pal!")
+	if nm == "arms" or role in ["goon", "rival"]: angry = true; state = "chase"; return
+	if role == "gremlin": return
 	if randf() < 0.14 and hp > 40: angry = true; state = "chase"; say("Oh, it's ON.")
 	else: scare(Game.player.global_position)
 
 func scare(from: Vector3) -> void:
-	if not alive or role in ["cop", "swat", "goon", "clerk", "staff", "dealer"] or angry: return
+	if not alive or role in ["cop", "swat", "goon", "clerk", "staff", "dealer", "gremlin"] or angry: return
 	if state != "flee": say(["AAAAH!", "Not the face!", "I have a dentist appointment!", "Help! HELP!", "Nope nope nope"][randi() % 5], 2.0)
 	state = "flee"
 	threat = from
@@ -200,7 +205,7 @@ func _physics_process(delta: float) -> void:
 		"chase": v = _chase(delta, pd)
 		"search": v = _search(delta, pd)
 		"work": v = _work(delta)
-	if state in ["walk", "goto"] and pd < 2.2 and Game.player.vehicle == null and role == "civ" and t > 0.5:
+	if state in ["walk", "goto"] and pd < 2.2 and not Game.player.crouch and Game.player.vehicle == null and role == "civ" and t > 0.5:
 		v *= 0.15
 		_face(Game.player.global_position, delta)
 	var far := pd > 55.0
@@ -212,7 +217,7 @@ func _physics_process(delta: float) -> void:
 	if far or role == "staff" or role == "clerk":
 		velocity.y = 0.0
 		if v != Vector3.ZERO: global_position += Vector3(velocity.x, 0, velocity.z) * delta
-		global_position.y = 0.0
+		global_position.y = home.y
 	else:
 		velocity.y = velocity.y - 14.0 * delta if not is_on_floor() else -0.5
 		if v == Vector3.ZERO and velocity.length() < 0.6 and is_on_floor(): velocity = Vector3(0, -0.5, 0)
@@ -255,7 +260,7 @@ func _follow(_d: float, sp: float) -> Vector3:
 
 func _wait(pd: float) -> void:
 	rig.pose = "talk" if pd < 4.0 else "idle"
-	if pd < 9.0: _face(Game.player.global_position, get_physics_process_delta_time())
+	if pd < 9.0 and not Game.player.crouch and not has_meta("tag"): _face(Game.player.global_position, get_physics_process_delta_time())
 
 func _static(pd: float) -> void:
 	if pd < 7.0: _face(Game.player.global_position, get_physics_process_delta_time())
@@ -275,6 +280,7 @@ func _flee() -> Vector3:
 		return Vector3.ZERO
 	var away := global_position - threat
 	away.y = 0
+	if role == "gremlin": return _step(global_position + away, 3.6)
 	if path.is_empty() or _stuck > 0.5:
 		_stuck = 0.0
 		var best := -1.0
@@ -292,7 +298,7 @@ func _flee() -> Vector3:
 func _chase(delta: float, pd: float) -> Vector3:
 	var P = Game.player
 	if P.dead or P.busy:
-		if role == "goon" or role == "civ": state = "walk"; angry = false
+		if role in ["goon", "civ", "rival"]: state = "walk"; angry = false
 		return Vector3.ZERO
 	var tp: Vector3 = P.global_position
 	if _tick % 8 == 0:
@@ -330,6 +336,9 @@ func _chase(delta: float, pd: float) -> Vector3:
 			if _arrest > 2.2: _arrest = 0.0; Game.police.bust()
 			return Vector3.ZERO
 		if _arrest > 0.0: _arrest = maxf(0.0, _arrest - delta); Game.hud.progress("", -1)
+	elif pd < 1.9 and P.vehicle == null and role == "gremlin":
+		Game.events.steal(self)
+		return Vector3.ZERO
 	elif pd < 1.9 and P.vehicle == null:
 		if cool <= 0.0:
 			cool = 0.9

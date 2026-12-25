@@ -17,6 +17,11 @@ var menu_cam: Camera3D
 var _lt := 0.0
 var rain_mm: MultiMeshInstance3D
 var broken_nodes := {}
+var grass: Grass
+var sewer: Sewer
+var events: Events
+var wx := {"grey": 0.0, "fog": 0.0042, "wet": 0.0, "rain": 0.0}
+var _amb := 1.0
 
 func _ready() -> void:
 	Game.world = self
@@ -30,6 +35,11 @@ func _ready() -> void:
 	city = City.new()
 	add_child(city)
 	city.build()
+	hud.loading("Digging sewers...")
+	await get_tree().process_frame
+	sewer = Sewer.new()
+	add_child(sewer)
+	sewer.build(city)
 	hud.loading("Furnishing motels...")
 	await get_tree().process_frame
 	for id in Data.PROPS:
@@ -47,10 +57,16 @@ func _ready() -> void:
 	_clerks()
 	_litter()
 	_rain()
+	grass = Grass.new()
+	add_child(grass)
+	grass.setup(self)
 	_interactions()
+	events = Events.new()
+	add_child(events)
+	events.register()
 	player = Player.new()
 	add_child(player)
-	player.teleport(Vector3(-190, 0, -80))
+	player.teleport(props.motel.c + Vector3(1.6, 0, props.motel.f * 12.0))
 	menu_cam = Camera3D.new()
 	menu_cam.far = 600
 	menu_cam.fov = 55
@@ -81,6 +97,8 @@ func start(cont: bool) -> void:
 	refresh_drops()
 	Game.changed.emit()
 	Game.quest_changed.emit()
+	events.begin()
+	for k in 30: _lt = 0.0; _sky(Game.clock)
 	hud.in_game()
 
 func apply_settings() -> void:
@@ -94,6 +112,8 @@ func apply_settings() -> void:
 	pop.civs = [8, 15, 20][pr]
 	pop.cars = [4, 6, 8][pr]
 	for i in lamp_l.size(): lamp_l[i].set_meta("on", i < [2, 4, 5][pr])
+	if grass: grass.set_quality(pr)
+	for b in city.blocks: b.visibility_range_end = [230.0, 310.0, 380.0][pr]
 	Sfx.volume()
 
 # ------------------------------------------------------------------ sky + light
@@ -109,7 +129,11 @@ func _environment() -> void:
 	env.sky = sk
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.92
+	env.tonemap_exposure = 0.96
+	env.tonemap_white = 1.7
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.04
+	env.adjustment_saturation = 1.12
 	env.fog_enabled = true
 	env.fog_sky_affect = 0.0
 	env.fog_aerial_perspective = 0.0
@@ -139,7 +163,8 @@ const KEYS := [
 	[360, "4a5d86", "c79a8c", "f2b98a", "ffc9a0", 0.75, "a99aa6", 0.6, "d8a78c", 0.25],
 	[450, "5f8fc4", "b9cbd6", "f0d9b8", "fff0d8", 1.15, "b4bcc6", 0.72, "cfd0c8", 0.0],
 	[720, "4f8acb", "a9c8dd", "dfe6e2", "fffaf0", 1.35, "b8c4d0", 0.8, "c8d3d6", 0.0],
-	[990, "5b86b8", "d8c8a8", "f6cf98", "ffe2b0", 1.25, "c0b8ac", 0.72, "e0c8a0", 0.0],
+	[960, "5389c4", "b4c8d2", "e6e2d0", "fff2dc", 1.32, "b9c0c6", 0.78, "ccd0c8", 0.0],
+	[1050, "5b86b8", "d0c6b0", "f4d2a0", "ffe4b8", 1.22, "c0b8ac", 0.72, "dcc8a6", 0.0],
 	[1110, "6d7f9f", "eeb48a", "ffb878", "ffb878", 1.0, "c4a494", 0.62, "e8b088", 0.12],
 	[1190, "4a4f78", "c97b6d", "ff9a5c", "ff8f58", 0.55, "9a8494", 0.52, "c08470", 0.6],
 	[1260, "161d36", "2f3a5c", "56506a", "8fa4d8", 0.28, "56648c", 0.46, "3a4260", 1.0],
@@ -155,8 +180,10 @@ func _sky(m: float) -> void:
 	var t := clampf((m - a[0]) / maxf(1.0, b[0] - a[0]), 0.0, 1.0)
 	var c := func(i: int) -> Color: return Color(a[i]).lerp(Color(b[i]), t)
 	var f := func(i: int) -> float: return lerpf(a[i], b[i], t)
-	var wx := Game.weather
-	var grey: float = {"clear": 0.0, "overcast": 0.55, "fog": 0.45, "rain": 0.7}[wx]
+	var to: Array = {"clear": [0.0, 0.0046, 0.0, 0.0], "overcast": [0.55, 0.0062, 0.0, 0.0], "fog": [0.45, 0.02, 0.1, 0.0], "drizzle": [0.6, 0.0075, 0.6, 0.35], "rain": [0.72, 0.0095, 1.0, 0.75], "storm": [0.92, 0.012, 1.0, 1.0]}[Game.weather]
+	var i_ := 0
+	for k in wx: wx[k] = lerpf(wx[k], to[i_], 0.09); i_ += 1      # weather rolls in instead of snapping
+	var grey: float = wx.grey
 	var gc := Color("9aa3a8").darkened(f.call(9) * 0.75)
 	var hor: Color = c.call(3).lerp(gc, grey)
 	sky.set_shader_parameter("top", c.call(1).lerp(gc.darkened(0.2), grey))
@@ -167,13 +194,19 @@ func _sky(m: float) -> void:
 	sky.set_shader_parameter("cloud", 0.35 + grey * 0.7)
 	var night: float = f.call(9)
 	RenderingServer.global_shader_parameter_set("night", night)
-	RenderingServer.global_shader_parameter_set("wet", 1.0 if wx == "rain" else 0.0)
+	RenderingServer.global_shader_parameter_set("wet", wx.wet)
 	sun.light_color = c.call(4).lerp(gc.lightened(0.3), grey * 0.6)
-	sun.light_energy = f.call(5) * 0.74 * (1.0 - grey * 0.55)
+	sun.light_energy = f.call(5) * 0.92 * (1.0 - grey * 0.55)
 	env.ambient_light_color = c.call(6).lerp(gc, grey * 0.4)
-	env.ambient_light_energy = f.call(7) * 0.86
+	env.ambient_light_energy = f.call(7) * (0.84 + 0.55 * night)
 	env.fog_light_color = c.call(8).lerp(gc, grey)
-	env.fog_density = {"clear": 0.0042, "overcast": 0.006, "fog": 0.02, "rain": 0.009}[wx]
+	env.fog_density = wx.fog
+	_amb = env.ambient_light_energy
+	var under: bool = player != null and player.global_position.y < -10.0 and not menu_cam.current
+	sun.visible = not under
+	if under:
+		env.ambient_light_color = Color("9aa585"); env.ambient_light_energy = 0.95; _amb = 0.95
+		env.fog_light_color = Color("2c3628"); env.fog_density = 0.011
 	var ang := remap(m, 330.0, 1230.0, 0.0, PI)
 	if m > 1230.0: sun.rotation = Vector3(-0.95, 0.7, 0)
 	else: sun.rotation = Vector3(-clampf(sin(ang), 0.16, 0.92), lerpf(-1.9, 1.9, ang / PI) + 0.35, 0)
@@ -185,8 +218,9 @@ func _process(delta: float) -> void:
 	var cp := get_viewport().get_camera_3d().global_position
 	if menu_cam.current:
 		var a := Time.get_ticks_msec() * 0.00004
-		menu_cam.position = Vector3(-60 + cos(a) * 95, 21, -20 + sin(a) * 70)
-		menu_cam.look_at(Vector3(-40, 5, 0))
+		var mc := Data.block_center(5, 6)
+		menu_cam.position = mc + Vector3(cos(a) * 95, 24, sin(a) * 70)
+		menu_cam.look_at(mc + Vector3(20, 5, -20))
 		cp = Vector3(menu_cam.position.x, 0, menu_cam.position.z)
 	if _lt <= 0.0:
 		_lt = 0.4
@@ -199,7 +233,11 @@ func _process(delta: float) -> void:
 			lamp_l[i].visible = night > 0.02 and lamp_l[i].get_meta("on") and near[i][0] < 3600.0
 			lamp_l[i].position = near[i][1] - Vector3(0, 0.3, 0)
 			lamp_l[i].light_energy = 2.2 * night
-	rain_mm.visible = Game.weather == "rain"
+	city.hills.position = Vector3(cp.x, 0, cp.z)
+	if events and events.flash > 0.0: env.ambient_light_energy = _amb + events.flash * 2.4
+	elif events: env.ambient_light_energy = _amb
+	rain_mm.visible = wx.rain > 0.04 and cp.y > -10.0
+	if rain_mm.visible: rain_mm.multimesh.visible_instance_count = int(700 * wx.rain)
 	if rain_mm.visible: rain_mm.position = Vector3(cp.x, cp.y - fmod(Time.get_ticks_msec() * 0.016, 8.0), cp.z)
 
 func inside_prop(p: Vector3) -> String:
@@ -219,8 +257,8 @@ func _rain() -> void:
 	b.size = Vector3(0.008, 0.55, 0.008)
 	b.material = MeshKit.glow(Color("b8c8d8"), 0.8, 0.35)
 	mm.mesh = b
-	mm.instance_count = 420
-	for i in 420: mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(randf_range(-11, 11), randf_range(-4, 14), randf_range(-11, 11))))
+	mm.instance_count = 700
+	for i in 700: mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(randf_range(-11, 11), randf_range(-4, 14), randf_range(-11, 11))))
 	rain_mm = MultiMeshInstance3D.new()
 	rain_mm.multimesh = mm
 	rain_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -229,7 +267,7 @@ func _rain() -> void:
 
 # ------------------------------------------------------------------ litter
 func _litter() -> void:
-	for i in 70:
+	for i in 190:
 		var id := randi() % (Data.COLS * Data.ROWS * 4)
 		var p: Vector3 = city.astar.get_point_position(id) + Vector3(randf_range(-24, 24) if randf() < 0.5 else randf_range(-1, 1), 0.03, randf_range(-1.2, 1.2))
 		var n := MeshKit.inst(Props.get_mesh(["litter", "litter2"][i % 2]), self, p, false)
@@ -286,7 +324,8 @@ func _clerks() -> void:
 	for id in Data.NIGHT_VENDORS: _clerk(id, id)
 	for id in Data.DEALERS:
 		var d := Data.district(Data.DEALERS[id].d)
-		var c := Data.block_center(d.c * 2, d.r * 2) + Vector3(6.0, 0, 1.0)
+		var hb := Data.heart(d)
+		var c := Data.block_center(hb.x, hb.y) + Vector3(6.0, 0, 1.0)
 		var n: NPC = pop.spawn("dealer", c, id, absi(hash(id)))
 		n.home_rot = 0.6
 
@@ -367,7 +406,7 @@ func _interactions() -> void:
 		if Game.can_fit(Game.mk("bat")): Game.S.bat = true; Game.add_item(Game.mk("bat"), false))
 	for id in props:
 		var p: Property = props[id]
-		_add(p.door.position + Vector3(0, 1.4, p.f * 0.4), 2.4, func(): return "" if Game.S.props[id].own else "Buy %s (%s%s)" % [p.def.n, Game.money(p.def.p), ", bank" if p.def.bank else ""], func(): buy_prop(id))
+		_add(p.door.position + Vector3(0, 1.4, p.f * 0.4), 2.4, func(): return "" if Game.S.props[id].own else (events.manor_label() if p.def.has("beat") and not Game.S.beat else "Buy %s (%s%s)" % [p.def.n, Game.money(p.def.p), ", bank" if p.def.bank else ""]), func(): if p.def.has("beat") and not Game.S.beat: events.manor_use() else: buy_prop(id))
 		_add(p.bed_pos + Vector3(0, 0.7, 0), 2.0, func(): return "" if not Game.S.props[id].own else ("Sleep until 6 AM" if Game.clock >= 1080 else "Too early to sleep (after 6 PM)"), func():
 			if Game.clock < 1080: Sfx.play("deny"); return
 			if Game.police.wanted > 0 or not Game.police.raid.is_empty(): Game.say("Not while the cops are after you.", Color("ff8a7a")); return
@@ -386,6 +425,7 @@ func _night_ok() -> bool: return Game.clock >= 1080 and Game.S.lvl >= Data.NIGHT
 
 func buy_prop(id: String) -> void:
 	var d: Dictionary = Data.PROPS[id]
+	if d.has("beat") and not Game.S.beat: Game.say("The Marmaduke Boys still live there.", Color("ff8a7a")); return
 	if not Game.pay(d.p, d.bank): return
 	Game.S.props[id].own = true
 	props[id].refresh_owner()
@@ -417,7 +457,14 @@ func slot_label(id: String, i: int) -> String:
 			if s.out != null: return "Collect %d %s" % [s.out.n, Game.S.strains[s.out.s].n]
 			return "Use %s" % d.n
 		"pack", "press": return "Use %s" % d.n
-		"deco": return "Watch %s" % d.n
+		"game": return "Play Noodle on the %s" % d.n
+		"store": return "Open %s" % d.n
+		"juke": return "Change the music"
+		"toilet": return "Flush: %s" % Game.item_name(h) if h != null else "Sit and think"
+		"show": return "Admire the %s" % d.n
+		"spawn":
+			if s.left > 0.0: return "%s: %d min left" % [d.n, int(ceil(s.left))]
+			return "Collect Wiggle Spores" if s.out != null else ("Hold: inject a grain bag" if Game.count("grain") > 0 and Game.count("syringe") > 0 else "Needs a Grain Bag and a Spore Syringe")
 	return d.n
 
 func _first(ids: Array, name_ := false) -> String:
@@ -483,7 +530,22 @@ func slot_use(id: String, i: int) -> void:
 			else: hud.panels.lab(id, i)
 		"pack": hud.panels.pack(id, i, false)
 		"press": hud.panels.pack(id, i, true)
-		"deco": Game.say(["A man is selling a ladder. For hours.", "The weather: yes.", "Local news: raccoon elected treasurer.", "Static. Somehow gripping."][randi() % 4])
+		"game": hud.panels.x.noodle()
+		"store": hud.panels.storage(d.n, s.box)
+		"juke":
+			var nx := (Sfx.song + 1) % 4
+			Sfx.music(nx, props[id].slot_pos[i] + Vector3(0, 1, 0))
+			Game.say(["Jukebox off.", "Now playing: Lettuce Turn Up", "Now playing: Goose on the Loose", "Now playing: Harlow Bay Blues"][nx], Color("c79bff"))
+		"toilet":
+			Sfx.play("pour")
+			if h != null: Game.say("Goodbye, %s." % Game.item_name(h)); Game.S.inv[Game.S.sel] = null; Game.changed.emit()
+			else: Game.say(["You feel lighter. Spiritually.", "Nothing. Just thoughts.", "A great idea arrives and leaves."][randi() % 3])
+		"show": Game.say({"fern": "It's doing its best.", "lava": "Blob. Blob. ... Blob.", "art": "The goose sees through you.", "gclock": "It's late. It's always late.", "goldbar": "Heavy. Shiny. Suspicious."}.get(s.t, "Lovely."))
+		"spawn":
+			if s.left > 0.0: Sfx.play("deny")
+			elif s.out != null: _collect(id, s)
+			elif Game.count("grain") > 0 and Game.count("syringe") > 0: Game.take("grain"); Game.take("syringe"); s.out = Game.mk("spores", 4); s.left = 120.0; Sfx.play("pour"); Game.prop_changed.emit(id)
+			else: Sfx.play("deny")
 
 func _collect(id: String, s: Dictionary) -> void:
 	var left := Game.add_item(s.out, false)
@@ -494,6 +556,8 @@ func _collect(id: String, s: Dictionary) -> void:
 # ------------------------------------------------------------------ npc interactions
 func npc_label(n: NPC) -> String:
 	if not n.alive: return "Search body" if not n.looted and n.t > 0.6 else ""
+	if events.can_pick(n): return "Pick their pocket"
+	if n.has_meta("group"): return events.group_label()
 	if n.role == "dealer":
 		var d: Dictionary = Data.DEALERS[n.nm]
 		if Game.S.dealers[n.nm].own: return "Restock %s (%s to collect)" % [d.n, Game.money(Game.S.dealers[n.nm].cash)]
@@ -515,7 +579,10 @@ func npc_use(n: NPC) -> void:
 		if n.role == "cop": Game.add_item(Game.mk("ammo_pis"), false)
 		elif n.role == "swat": Game.add_item(Game.mk("ammo_sho"), false)
 		elif n.role == "goon" and randf() < 0.3: Game.add_item(Game.mk(n.weapon), false)
+		elif n.role == "rival": Game.add_item(Game.mk_prod(["swamp", "hedge", "purple"][randi() % 3], 1 + randi() % 2, 2 + randi() % 5, "bag"), false)
 		return
+	if events.can_pick(n): hud.panels.x.pickpocket(n); return
+	if n.has_meta("group"): hud.panels.x.sell_group(); return
 	if n.role == "dealer":
 		var d: Dictionary = Data.DEALERS[n.nm]
 		if Game.S.dealers[n.nm].own: hud.panels.dealer(n.nm)

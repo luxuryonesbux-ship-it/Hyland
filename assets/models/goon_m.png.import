@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bq64abc5p4ke4"
-path.s3tc="res://.godot/imported/goon_m.png-e8d131be5b59ab4596dabd131e49bf2c.s3tc.ctex"
-path.etc2="res://.godot/imported/goon_m.png-e8d131be5b59ab4596dabd131e49bf2c.etc2.ctex"
+path="res://.godot/imported/goon_m.png-e8d131be5b59ab4596dabd131e49bf2c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/models/goon_m.png"
-dest_files=["res://.godot/imported/goon_m.png-e8d131be5b59ab4596dabd131e49bf2c.s3tc.ctex", "res://.godot/imported/goon_m.png-e8d131be5b59ab4596dabd131e49bf2c.etc2.ctex"]
+dest_files=["res://.godot/imported/goon_m.png-e8d131be5b59ab4596dabd131e49bf2c.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -33,7 +31,7 @@ process/channel_remap/red=0
 process/channel_remap/green=1
 process/channel_remap/blue=2
 process/channel_remap/alpha=3
-process/fix_alpha_border=true
+process/fix_alpha_border=false
 process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false

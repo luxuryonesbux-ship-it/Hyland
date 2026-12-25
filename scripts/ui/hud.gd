@@ -574,7 +574,7 @@ func _top() -> void:
 	_txt(Vector2(x + 92, y), "Day %d" % S.day, 13, UI.DIM)
 	_txt(Vector2(x, y + 19), Data.lv_name(S.lvl), 13, UI.GOLD)
 	_bar(Rect2(x, y + 25, 130, 4), float(S.xp) / Data.xp_for(S.lvl), UI.GOLD)
-	_txt(Vector2(x, y + 45), Data.district_at(Game.player.global_position).n, 12, UI.DIM)
+	_txt(Vector2(x, y + 45), Data.district_at(Game.player.global_position).n if Game.player.global_position.y > -10.0 else "The Sewers", 12, UI.DIM)
 	if S.trash > 0: _txt(Vector2(x + 92, y + 45), "Trash %d" % S.trash, 12, UI.GREEN)
 	if S.quest < Data.QUESTS.size():
 		var qh := font.get_multiline_string_size(Data.QUESTS[S.quest].t, HORIZONTAL_ALIGNMENT_LEFT, 240, 13, 3).y
@@ -617,7 +617,7 @@ func _minimap() -> void:
 		if m.size() > 3 and m[3]: q = q.clamp(clip.position + Vector2(4, 4), clip.end - Vector2(4, 4))
 		if clip.has_point(q): layer_.draw_circle(q, 4.2, Color(0, 0, 0, 0.6)); layer_.draw_circle(q, 3.2, m[1])
 	for n in get_tree().get_nodes_in_group("npc"):
-		if n.alive and (n.role in ["cop", "swat"] or n.angry or n.role == "goon"):
+		if n.alive and (n.role in ["cop", "swat"] or n.angry or n.role in ["goon", "rival", "gremlin"]):
 			var q := c + (Vector2(n.global_position.x, n.global_position.z) - pp) * k
 			if clip.has_point(q): layer_.draw_circle(q, 2.6, UI.BLUE if n.role in ["cop", "swat"] else UI.RED)
 	var d := Vector2(-sin(P.yaw), -cos(P.yaw))
@@ -632,6 +632,12 @@ func map_marks() -> Array:
 	for d in Game.S.drops: out.append([W.drop_pos(d.i), Color("7dffb0"), "Dead drop" if d.ready else "Dead drop (on the way)", d.ready])
 	for o in Game.S.orders: if o.st == "ok": out.append([W.pop.meet_pos(o), UI.GOLD, "%s (%s)" % [o.c, Data.WINDOWS[o.w]], o.w == Game.window_now() and o.day == Game.S.day])
 	for id in Game.S.dealers: if Game.S.dealers[id].own: out.append([W.pop.find(id).global_position if W.pop.find(id) else Vector3.ZERO, Color("c79bff"), Data.DEALERS[id].n, false])
+	out.append([W.city.spots.casino, Color("ff5a7a"), "Lucky Duck Casino", false])
+	if Game.count("sewer_key") > 0:
+		for d in W.city.manholes: out.append([W.city.manholes[d], Color("a8935a"), "Manhole", false])
+	if Game.count("spray") > 0:
+		for i in W.city.tags.size(): if Game.S.tags.size() > i and Game.S.tags[i].by != "me": out.append([W.city.tags[i].p, Color("a05be0"), "Graffiti wall", false])
+	if W.events.group_live(): out.append([W.events.group_pos(), Color("7dffb0"), Data.GROUPS[Game.S.group.g].n, true])
 	for i in Game.S.cars.size(): out.append([Game.S.cars[i].pos, Color("6fe0ff"), Data.VEHICLES[Game.S.cars[i].id].n, false])
 	if Game.S.has("way"): out.append([Game.S.way, Color("ff5ac8"), "Waypoint", true])
 	return out

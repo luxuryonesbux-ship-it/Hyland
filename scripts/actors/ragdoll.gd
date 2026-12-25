@@ -13,6 +13,7 @@ var npc: Node = null
 var rig: CharRig
 var limbs: Array = []       # [material] of severed pieces
 var _sc := Vector3.ONE
+var _neck = null             # head pose relative to the neck, kept only when the head comes off
 
 func build(rig_: CharRig, vel: Vector3, hit_zone: String, impulse: Vector3, sever: Array) -> void:
 	rig = rig_
@@ -74,6 +75,7 @@ func build(rig_: CharRig, vel: Vector3, hit_zone: String, impulse: Vector3, seve
 		bodies[hit_zone].apply_central_impulse(impulse * 5.0)
 		bodies.torso.apply_central_impulse(impulse * 9.0)
 		bodies.torso.apply_torque_impulse(Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * impulse.length())
+	if sever.has("head") and rig.part.has("neck"): _neck = rig.part.neck.global_transform.affine_inverse() * rig.part.head.global_transform
 	var ha := 0
 	var hb := 0
 	for z in sever:
@@ -113,6 +115,10 @@ func _process(_d: float) -> void:
 	for z in ORDER:
 		var bt: Transform3D = bodies[z].global_transform
 		rig.part[z].global_transform = Transform3D(bt.basis.orthonormalized().scaled_local(_sc), bt.origin)
+	if _neck != null:      # the neck leaves with the head, or the collar stretches between the two
+		var ht: Transform3D = rig.part.head.global_transform
+		rig.part.neck.global_transform = ht * _neck.affine_inverse()
+		rig.part.head.global_transform = ht
 	rig.push_bones()
 	for m in limbs: m.set_shader_parameter("bones", rig._bones)
 

@@ -28,6 +28,7 @@ var player: Node3D
 var police: Node
 var hud: CanvasLayer
 var sim: Node
+var events: Node
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -37,12 +38,13 @@ func _ready() -> void:
 
 func new_state() -> void:
 	S = {
-		"v": 1, "cash": 120, "bank": 0, "xp": 0, "lvl": 0, "day": 1, "clock": 480.0, "week_dep": 0,
+		"v": 2, "cash": 120, "bank": 0, "xp": 0, "lvl": 0, "day": 1, "clock": 480.0, "week_dep": 0,
 		"inv": [], "sel": 0, "strains": {}, "cust": {}, "orders": [], "msgs": [], "props": {}, "biz": {},
 		"dealers": {}, "cars": [], "heat": 0.0, "raid_cd": 3, "quest": 0, "drops": [], "deliveries": [],
 		"trash": 0, "stats": {"sold": 0, "deals": 0, "kills": 0, "earned": 0, "raids": 0}, "looks": {"shirt": "3f6d9e", "pants": "33394a", "skin": "cc906a", "hair": 1, "hc": "5a3a22", "hat": 0},
 		"broken": {}, "pos": null, "weather": "clear", "hp": 100.0, "dep_total": 0, "packed": 0,
 	}
+	S.merge(Events.defaults())
 	for i in INV: S.inv.append(null)
 	for id in Data.BASES:
 		var b: Dictionary = Data.BASES[id]
@@ -106,7 +108,7 @@ func sleep() -> void:
 	S.broken = {}
 	S.heat = maxf(0.0, S.heat - 12.0)
 	S.hp = 100.0
-	weather = ["clear", "clear", "clear", "overcast", "fog", "rain"][rng.randi() % 6]
+	weather = ["clear", "clear", "clear", "overcast", "fog", "drizzle", "rain"][rng.randi() % 7]
 	S.weather = weather
 	day_started.emit()
 	changed.emit()
@@ -366,7 +368,15 @@ func load_game() -> bool:
 		if d.is_empty(): return false
 		say("Main save was damaged. Restored the backup.", Color("ffd24a"))
 	new_state()
-	for k in d: S[k] = d[k]
+	if int(d.get("v", 1)) < 2:      # the town grew: move everything to the same corner of the new map
+		if d.get("pos") != null: d.pos[0] = Data.from_v1(d.pos[0])
+		for c in d.get("cars", []): c.pos = Data.from_v1(c.pos)
+		if d.has("way"): d.way = Data.from_v1(d.way)
+		d.v = 2
+	for k in d:
+		if S.get(k) is Dictionary and d[k] is Dictionary and k in ["props", "biz", "dealers", "cust", "strains", "stats", "looks", "inf"]:
+			for q in S[k]: if not d[k].has(q): d[k][q] = S[k][q]      # things added since this save was made
+		S[k] = d[k]
 	clock = S.clock
 	weather = S.weather
 	return true

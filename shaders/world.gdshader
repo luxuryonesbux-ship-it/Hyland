@@ -71,7 +71,9 @@ void fragment() {
 	}
 	// soft fake AO where walls meet the ground
 	if (abs(wn.y) < 0.5) col *= mix(0.72, 1.0, smoothstep(0.0, 1.6, wp.y));
-	ALBEDO = col * 0.84;
+	// walls and undersides catch less sky than the ground does
+	col *= mix(0.80, 1.0, clamp(wn.y * 0.5 + 0.5, 0.0, 1.0) * 1.15);
+	ALBEDO = col * 0.80;
 	ROUGHNESS = rough;
 	SPECULAR = spec;
 	EMISSION = em;

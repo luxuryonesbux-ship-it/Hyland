@@ -23,7 +23,7 @@ static func item_mesh(it) -> ArrayMesh:
 	match Data.kind(it.id):
 		"weapon": return get_mesh(it.id)
 		"board": return get_mesh("board", d.c)
-		"station": return get_mesh(Data.STATIONS[it.id].k, d.c)
+		"station": return get_mesh(d.get("mesh", d.k), d.c)
 	return get_mesh(d.get("i", "box"), d.c)
 
 static func _leafy(m: MeshKit, at: Vector3, r: float, col: Color, cnt := 7, up := 0.5) -> void:
@@ -83,8 +83,22 @@ static func _make(id: String, col: Color) -> ArrayMesh:
 					m.idx.append_array([v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3])
 					m.tri(p0, pm, p1, g.darkened(0.55), Vector3.DOWN)
 		"bush":
-			m.ball(Vector3(0, 0.45, 0), Vector3(0.8, 0.55, 0.7), Color("3f6b35"), 8, 5)
-			m.ball(Vector3(0.45, 0.35, 0.2), Vector3(0.5, 0.4, 0.5), Color("4b7f3b"), 7, 4)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 9
+			for b in [[Vector3(0, 0.42, 0), Vector3(0.72, 0.50, 0.62), 150], [Vector3(0.42, 0.33, 0.18), Vector3(0.44, 0.36, 0.44), 70], [Vector3(-0.40, 0.30, -0.12), Vector3(0.40, 0.32, 0.42), 60]]:
+				m.ball(b[0], b[1] * 0.84, Color("22381c"), 8, 5)
+				for i in b[2]:
+					var y := rng.randf_range(-0.55, 1.0)
+					var a := rng.randf() * TAU
+					var d := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
+					var o: Vector3 = b[0] + d * b[1] * rng.randf_range(0.86, 1.04)
+					var side := d.cross(Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.4, 1), rng.randf_range(-1, 1))).normalized()
+					var up := (side.cross(d) + d * 0.55).normalized()
+					var s := rng.randf_range(0.075, 0.125)
+					var col2 := Color("37592b").lerp(Color("5f8440"), clampf(0.45 + d.y * 0.4 + rng.randf_range(-0.2, 0.2), 0.0, 1.0))
+					var v0 := m.v.size()
+					for q in [[o - up * s, col2.darkened(0.35)], [o + side * s * 0.5, col2], [o + up * s, col2.lightened(0.10)], [o - side * s * 0.5, col2]]: m._vert(q[0], (d + Vector3.UP * 0.35).normalized(), q[1])
+					m.idx.append_array([v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3, v0, v0 + 2, v0 + 1, v0, v0 + 3, v0 + 2])
 		"lamp":
 			m.cyl(Vector3.ZERO, Vector3(0, 5.2, 0), 0.09, 0.06, Color("4b4f55"), 6)
 			m.cyl(Vector3(0, 5.1, 0), Vector3(1.3, 5.5, 0), 0.05, 0.05, Color("4b4f55"), 5)
@@ -241,6 +255,76 @@ static func _make(id: String, col: Color) -> ArrayMesh:
 		"bedm":
 			m.rbox(Vector3(0, 0.22, 0), Vector3(1.05, 0.2, 2.0), 0.04, WOOD.darkened(0.25)); m.rbox(Vector3(0, 0.42, 0), Vector3(1.0, 0.24, 1.95), 0.08, W); m.rbox(Vector3(0, 0.5, 0.35), Vector3(1.04, 0.16, 1.3), 0.06, col); m.rbox(Vector3(0, 0.6, -0.7), Vector3(0.7, 0.16, 0.38), 0.07, W); m.rbox(Vector3(0, 0.55, -1.0), Vector3(1.1, 1.0, 0.08), 0.03, WOOD.darkened(0.25))
 		"case": m.rbox(Vector3(0, 0.16, 0), Vector3(0.6, 0.3, 0.2), 0.04, Color("5a3a22")); m.torus(Vector3(0, 0.33, 0), Vector3.FORWARD, 0.07, 0.015, DK, 9, 4)
+		"store":
+			for x in [-0.6, 0.6]: m.box(Vector3(x, 0.85, 0), Vector3(0.06, 1.7, 0.5), col)
+			for y in [0.12, 0.62, 1.12, 1.66]: m.box(Vector3(0, y, 0), Vector3(1.26, 0.05, 0.5), col.lightened(0.12), true)
+			for i in 4: m.rbox(Vector3(-0.3 + (i % 2) * 0.55, 0.30 + (i / 2) * 0.5, 0), Vector3(0.40, 0.30, 0.34), 0.02, [Color("c79a5e"), Color("dfe6ea")][i % 2])
+		"closet":
+			m.rbox(Vector3(0, 1.0, 0), Vector3(1.2, 2.0, 0.6), 0.03, col)
+			for x in [-0.29, 0.29]:
+				m.rbox(Vector3(x, 1.0, 0.30), Vector3(0.55, 1.86, 0.04), 0.015, col.lightened(0.10))
+				for k in 4: m.box(Vector3(x, 1.62 + k * 0.05, 0.323), Vector3(0.32, 0.018, 0.01), col.darkened(0.5))
+				m.cyl(Vector3(x * 0.25, 0.9, 0.34), Vector3(x * 0.25, 1.1, 0.34), 0.012, 0.012, STEEL, 6)
+		"safe":
+			m.rbox(Vector3(0, 0.45, 0), Vector3(0.85, 0.88, 0.7), 0.05, col); m.rbox(Vector3(0, 0.45, 0.35), Vector3(0.70, 0.72, 0.05), 0.02, col.lightened(0.12))
+			m.torus(Vector3(-0.08, 0.46, 0.41), Vector3.BACK, 0.11, 0.018, STEEL, 16, 6); m.cyl(Vector3(-0.08, 0.46, 0.36), Vector3(-0.08, 0.46, 0.42), 0.035, 0.035, STEEL, 10); m.cyl(Vector3(0.2, 0.40, 0.40), Vector3(0.2, 0.54, 0.40), 0.018, 0.018, Color("ffcb3c"), 7)
+		"pourer":
+			m.rbox(Vector3(0, 0.08, 0), Vector3(0.9, 0.12, 0.7), 0.03, DK); m.cyl(Vector3(0.3, 0.1, 0), Vector3(0.3, 1.6, 0), 0.05, 0.05, STEEL, 8)
+			m.lathe(Vector3(0.05, 0.95, 0), Vector3(0.05, 1.75, 0), [[0.07, 0], [0.09, 0.1], [0.36, 0.6], [0.38, 1.0], [0.33, 1.0], [0.3, 0.62], [0.0, 0.5]], col, 14); m.ball(Vector3(0.05, 1.62, 0), Vector3(0.32, 0.12, 0.32), Color("5d3f26"), 12, 5, 0.0)
+		"spawn":
+			m.rbox(Vector3(0, 0.45, 0), Vector3(1.3, 0.88, 0.7), 0.04, WOOD); m.rbox(Vector3(0, 0.92, 0), Vector3(1.36, 0.06, 0.76), 0.02, col)
+			m.rbox(Vector3(-0.1, 1.28, -0.05), Vector3(0.85, 0.62, 0.55), 0.05, Color("bfe0ea")); m.box(Vector3(-0.1, 1.24, 0.235), Vector3(0.62, 0.34, 0.02), Color("23262b"))
+			for x in [-0.28, 0.08]: m.torus(Vector3(x, 1.22, 0.25), Vector3.BACK, 0.085, 0.016, Color("3f7bbf"), 12, 5)
+			m.cyl(Vector3(0.5, 0.95, 0.1), Vector3(0.5, 1.2, 0.1), 0.07, 0.07, Color("d9604c"), 10)
+		"juke":
+			m.rbox(Vector3(0, 0.75, 0), Vector3(0.95, 1.5, 0.6), 0.09, col); m.cyl(Vector3(0, 1.35, -0.28), Vector3(0, 1.35, 0.28), 0.46, 0.46, col.darkened(0.2), 20)
+			for r in [0.40, 0.33]: m.torus(Vector3(0, 1.35, 0.30), Vector3.BACK, r, 0.028, Color("ffcb3c") if r > 0.35 else Color("ff5a7a"), 24, 6)
+			m.rbox(Vector3(0, 1.28, 0.29), Vector3(0.5, 0.36, 0.04), 0.03, Color("bfe8ff")); m.rbox(Vector3(0, 0.55, 0.31), Vector3(0.62, 0.62, 0.03), 0.04, Color("3a2414"))
+			for x in [-0.4, 0.4]: m.cyl(Vector3(x, 0.15, 0.28), Vector3(x, 1.25, 0.28), 0.05, 0.05, Color("7dffb0") if x < 0 else Color("6fd3ff"), 8)
+		"arcade":
+			m.rbox(Vector3(0, 0.55, 0), Vector3(0.75, 1.1, 0.75), 0.03, col); m.rbox(Vector3(0, 1.45, -0.12), Vector3(0.75, 0.85, 0.5), 0.03, col.darkened(0.15)); m.rbox(Vector3(0, 1.4, 0.14), Vector3(0.6, 0.5, 0.03), 0.02, Color("7dffb0"))
+			m.rbox(Vector3(0, 1.1, 0.25), Vector3(0.72, 0.06, 0.36), 0.02, DK); m.cyl(Vector3(-0.18, 1.12, 0.26), Vector3(-0.18, 1.24, 0.26), 0.012, 0.012, STEEL, 6); m.ball(Vector3(-0.18, 1.26, 0.26), Vector3.ONE * 0.032, Color("d6322f"), 9, 6)
+			for x in [0.08, 0.2]: m.cyl(Vector3(x, 1.12, 0.28), Vector3(x, 1.145, 0.28), 0.028, 0.028, Color("ffcb3c"), 9)
+			m.rbox(Vector3(0, 1.78, 0.06), Vector3(0.75, 0.2, 0.3), 0.03, Color("ff5ac8"))
+		"toilet":
+			m.lathe(Vector3(0, 0, 0.08), Vector3(0, 0.42, 0.08), [[0.0, 0], [0.17, 0.01], [0.13, 0.45], [0.22, 0.9], [0.23, 1.0], [0.16, 1.0], [0.1, 0.7], [0.0, 0.65]], col, 16); m.torus(Vector3(0, 0.44, 0.08), Vector3.UP, 0.18, 0.035, col.lightened(0.1), 18, 7)
+			m.rbox(Vector3(0, 0.62, -0.26), Vector3(0.46, 0.44, 0.2), 0.04, col); m.rbox(Vector3(0, 0.86, -0.26), Vector3(0.5, 0.05, 0.24), 0.02, col.lightened(0.08)); m.cyl(Vector3(-0.16, 0.74, -0.15), Vector3(-0.08, 0.74, -0.14), 0.014, 0.014, STEEL, 6)
+		"fern":
+			m.lathe(Vector3.ZERO, Vector3(0, 0.38, 0), [[0.0, 0], [0.16, 0.001], [0.23, 0.9], [0.25, 0.92], [0.25, 1.0], [0.2, 1.0], [0.0, 0.9]], col, 14)
+			for q in 3: _leafy(m, Vector3(0, 0.36, 0), 0.5 - q * 0.08, Color("4f8a3a").lightened(q * 0.05), 8, 0.6 + q * 0.7)
+		"lava":
+			m.lathe(Vector3.ZERO, Vector3(0, 0.16, 0), [[0.0, 0], [0.13, 0.001], [0.07, 1.0], [0.0, 1.0]], STEEL, 14); m.lathe(Vector3(0, 0.16, 0), Vector3(0, 0.62, 0), [[0.07, 0], [0.11, 0.35], [0.05, 1.0], [0.0, 1.0]], col, 14)
+			m.lathe(Vector3(0, 0.62, 0), Vector3(0, 0.74, 0), [[0.055, 0], [0.03, 1.0], [0.0, 1.0]], STEEL, 14)
+			for q in [[0.02, 0.28, 0.05], [-0.03, 0.42, 0.038], [0.01, 0.53, 0.025]]: m.ball(Vector3(q[0], q[1], 0.05), Vector3.ONE * q[2], Color("ffcb3c"), 9, 6)
+		"art":
+			m.cyl(Vector3(0, 0, 0), Vector3(0, 0.9, -0.1), 0.02, 0.02, WOOD, 6); m.cyl(Vector3(-0.35, 0, 0.15), Vector3(0, 1.7, -0.1), 0.02, 0.02, WOOD, 6); m.cyl(Vector3(0.35, 0, 0.15), Vector3(0, 1.7, -0.1), 0.02, 0.02, WOOD, 6)
+			m.rbox(Vector3(0, 1.15, 0.04), Vector3(0.86, 0.98, 0.05), 0.015, Color("b08d2e")); m.box(Vector3(0, 1.15, 0.07), Vector3(0.74, 0.86, 0.012), col)
+			m.ball(Vector3(-0.03, 0.98, 0.08), Vector3(0.22, 0.15, 0.02), W, 14, 7); m.capsule(Vector3(0.12, 1.02, 0.085), Vector3(0.15, 1.34, 0.085), 0.045, 0.035, W, 9, 3); m.ball(Vector3(0.16, 1.38, 0.09), Vector3(0.06, 0.05, 0.02), W, 10, 6); m.box(Vector3(0.24, 1.37, 0.09), Vector3(0.08, 0.03, 0.02), Color("ff8a2a")); m.ball(Vector3(0.17, 1.395, 0.112), Vector3.ONE * 0.009, DK, 6, 4)
+		"gclock":
+			m.rbox(Vector3(0, 0.2, 0), Vector3(0.6, 0.4, 0.4), 0.03, col); m.rbox(Vector3(0, 1.0, 0), Vector3(0.44, 1.3, 0.3), 0.02, col.lightened(0.05)); m.rbox(Vector3(0, 1.85, 0), Vector3(0.6, 0.55, 0.38), 0.05, col); m.prism(Vector3(0, 2.12, 0), 0.62, 0.4, 0.2, col.darkened(0.1), false)
+			m.cyl(Vector3(0, 1.86, 0.18), Vector3(0, 1.86, 0.205), 0.2, 0.2, Color("f2ead2"), 20); m.box(Vector3(0, 1.93, 0.212), Vector3(0.014, 0.14, 0.006), DK); m.box(Vector3(0.05, 1.86, 0.212), Vector3(0.1, 0.014, 0.006), DK)
+			m.box(Vector3(0, 0.95, 0.155), Vector3(0.28, 0.95, 0.01), Color("2a1c12")); m.cyl(Vector3(0, 1.3, 0.165), Vector3(0, 0.8, 0.165), 0.008, 0.008, Color("ffcb3c"), 5); m.cyl(Vector3(0, 0.75, 0.16), Vector3(0, 0.75, 0.175), 0.07, 0.07, Color("ffcb3c"), 14)
+		"goldbar":
+			m.rbox(Vector3(0, 0.06, 0), Vector3(1.0, 0.12, 0.7), 0.02, WOOD)
+			for l in 3:
+				for q in (4 - l): m.rbox(Vector3((q - (3 - l) * 0.5) * 0.23, 0.17 + l * 0.1, 0), Vector3(0.2, 0.09, 0.5), 0.02, col)
+		"key": m.torus(Vector3(0, 0.03, -0.05), Vector3.UP, 0.035, 0.012, col, 14, 6); m.cyl(Vector3(0, 0.03, -0.015), Vector3(0, 0.03, 0.1), 0.01, 0.01, col, 7); m.box(Vector3(0.02, 0.03, 0.08), Vector3(0.035, 0.012, 0.012), col, true); m.box(Vector3(0.016, 0.03, 0.055), Vector3(0.028, 0.012, 0.012), col, true)
+		"booth":
+			for x in [-0.42, 0.42]:
+				for z in [-0.42, 0.42]: m.box(Vector3(x, 1.15, z), Vector3(0.08, 2.3, 0.08), Color("b8322a"))
+			m.rbox(Vector3(0, 2.38, 0), Vector3(1.04, 0.22, 1.04), 0.05, Color("b8322a")); m.box(Vector3(0, 0.06, 0), Vector3(0.98, 0.12, 0.98), Color("5a5f66")); m.box(Vector3(0, 1.2, -0.42), Vector3(0.8, 2.0, 0.03), Color("9fc0c8"))
+			m.rbox(Vector3(0, 1.35, -0.30), Vector3(0.36, 0.52, 0.18), 0.03, DK); m.capsule(Vector3(-0.23, 1.22, -0.24), Vector3(-0.23, 1.5, -0.24), 0.03, 0.03, Color("30343a"), 8, 3); m.rbox(Vector3(0.03, 1.32, -0.2), Vector3(0.18, 0.2, 0.02), 0.01, STEEL)
+		"manhole":
+			m.cyl(Vector3(0, 0, 0), Vector3(0, 0.025, 0), 0.58, 0.56, Color("4a4d52"), 24)
+			for k in 5: m.box(Vector3(0, 0.03, -0.32 + k * 0.16), Vector3(0.7 - absf(k - 2) * 0.13, 0.012, 0.05), Color("6d7278"))
+		"slotm":
+			m.rbox(Vector3(0, 0.45, 0), Vector3(0.85, 0.9, 0.7), 0.04, col.darkened(0.3)); m.rbox(Vector3(0, 1.25, -0.06), Vector3(0.85, 0.8, 0.56), 0.05, col); m.rbox(Vector3(0, 1.3, 0.22), Vector3(0.66, 0.34, 0.04), 0.02, W)
+			for x in [-0.2, 0.0, 0.2]: m.box(Vector3(x, 1.3, 0.245), Vector3(0.17, 0.26, 0.01), Color("fff6dc")); m.ball(Vector3(x, 1.3, 0.25), Vector3(0.05, 0.05, 0.012), [Color("d6322f"), Color("ffcb3c"), Color("5da36a")][int(x * 5.0 + 1.0)], 10, 6)
+			m.rbox(Vector3(0, 0.92, 0.26), Vector3(0.82, 0.06, 0.3), 0.02, STEEL); m.rbox(Vector3(0, 1.8, -0.02), Vector3(0.7, 0.3, 0.4), 0.1, Color("ffcb3c")); m.cyl(Vector3(0.46, 1.1, 0), Vector3(0.52, 1.5, 0.06), 0.018, 0.018, STEEL, 7); m.ball(Vector3(0.52, 1.53, 0.06), Vector3.ONE * 0.05, Color("d6322f"), 10, 7)
+		"bjtable":
+			m.cyl(Vector3(0, 0, 0), Vector3(0, 0.82, 0), 0.32, 0.24, Color("3a2414"), 14); m.rbox(Vector3(0, 0.88, 0), Vector3(2.4, 0.12, 1.3), 0.05, Color("5a3a22")); m.box(Vector3(0, 0.945, 0), Vector3(2.16, 0.012, 1.08), col)
+			for x in [-0.6, 0.0, 0.6]: m.rbox(Vector3(x, 0.957, 0.22), Vector3(0.12, 0.008, 0.17), 0.003, W); m.rbox(Vector3(x + 0.08, 0.963, 0.24), Vector3(0.12, 0.008, 0.17), 0.003, W)
+			for q in 5: m.cyl(Vector3(-0.9 + q * 0.12, 0.95, -0.3), Vector3(-0.9 + q * 0.12, 1.0 + (q % 3) * 0.03, -0.3), 0.045, 0.045, [Color("d6322f"), Color("3f7bff"), Color("26262c"), Color("5da36a"), Color("ffcb3c")][q], 12)
 		"container": m.pat = 10; m.box(Vector3(0, 1.3, 0), Vector3(6, 2.6, 2.4), col); mat = MeshKit.world_mat()
 	return m.mesh(mat)
 

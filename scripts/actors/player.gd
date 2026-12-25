@@ -92,6 +92,9 @@ func rebuild_look() -> void:
 	arm.add_child(arm_l)
 	arm_r.setup(1.0, look.skin, look.shirt)
 	arm_l.setup(-1.0, look.skin, look.shirt)
+	for q in [rig.mat, arm_r.mat, arm_l.mat]:
+		q.set_shader_parameter("tat", int(l.get("tat", 0)))
+		q.set_shader_parameter("ink", Color(l.get("ink", "1c2a3a")))
 	_held_key = "?"
 
 const HAIRS := ["", "short", "curly", "swept", "long", "bun", "sides"]
@@ -205,6 +208,16 @@ func weapon() -> Dictionary:
 	if h != null and Data.WEAPONS.has(h.id): return Data.WEAPONS[h.id]
 	return Data.WEAPONS.fists
 
+const EL_R := Vector3(0.36, -0.46, 0.06)
+const EL_L := Vector3(-0.34, -0.50, 0.04)
+
+func _guard(s: float, at: Vector3, el: Vector3) -> Transform3D:
+	## Fist in line with the forearm, back of the hand towards the camera
+	var y := (el - at).normalized()
+	var th := Vector3(-s * 0.72, 0.69, 0.0)
+	var z := -(th - y * th.dot(y)).normalized()
+	return Transform3D(Basis(y.cross(z), y, z), at)
+
 func _viewmodel(delta: float, b: Vector3) -> void:
 	var h = Game.held()
 	var key := "fists" if h == null else (str(h.id) + str(h.get("s", "")) + str(h.get("pk", "")))
@@ -256,7 +269,7 @@ func _viewmodel(delta: float, b: Vector3) -> void:
 	elif h == null:
 		arm_r.pose = "fist"; arm_l.pose = "fist"
 		var up := 0.0 if cool < -1.5 else 1.0
-		base = Vector3(0.0, -0.40 + 0.21 * up, -0.36)
+		base = Vector3(0.0, -0.66 + 0.46 * up, -0.42)     # hands drop out of view when nothing is happening
 		gl = Transform3D(Basis.IDENTITY, Vector3.ZERO)
 		two = true
 	elif Data.WEAPONS.has(h.id):
@@ -284,16 +297,16 @@ func _viewmodel(delta: float, b: Vector3) -> void:
 	arm.rotation = arm.rotation.lerp(rot, minf(1.0, delta * 22.0))
 	# wrists are solved from the item, so the fingers always sit on the grip
 	var G := gun.transform.orthonormalized()
+	var ai := arm.transform.affine_inverse()
 	if h == null:
-		arm_r.hand = Transform3D(Basis(Vector3.RIGHT, PI * 0.5 + 0.25) * Basis(Vector3.UP, 0.5), Vector3(0.17, 0, 0) + Vector3(-0.13, 0.10, -0.36) * k)
-		arm_l.hand = Transform3D(Basis(Vector3.RIGHT, PI * 0.5 + 0.25) * Basis(Vector3.UP, -0.5), Vector3(-0.17, 0, 0))
+		arm_r.hand = _guard(1.0, Vector3(0.15, 0, 0) + Vector3(-0.12, 0.10, -0.36) * k, ai * EL_R)
+		arm_l.hand = _guard(-1.0, Vector3(-0.15, 0.015, -0.03), ai * EL_L)
 	else:
 		arm_r.hand = G * gl.affine_inverse()
 		arm_l.hand = (G * lh) if two else lh
 	arm_l.visible = two
-	var ai := arm.transform.affine_inverse()
-	arm_r.elbow = ai * Vector3(0.36, -0.46, 0.06)
-	arm_l.elbow = ai * Vector3(-0.34, -0.50, 0.04)
+	arm_r.elbow = ai * EL_R
+	arm_l.elbow = ai * EL_L
 	arm_r.update(delta, sq)
 	if two: arm_l.update(delta)
 
@@ -366,7 +379,7 @@ func _physics_process(delta: float) -> void:
 		Sfx.play("land", -6)
 		if board != "": Game.haptic(20, 0.6)
 		if vy < -11.0: hurt((-vy - 11.0) * 6.0, global_position)
-	if global_position.y < -5.0: teleport(Game.world.city.spots.hospital)
+	if global_position.y < -60.0 or global_position.y < -5.0 and global_position.y > -30.0: teleport(Game.world.city.spots.hospital)
 	_cur = global_position
 	# steps
 	var hz := Vector2(velocity.x, velocity.z).length()
@@ -642,6 +655,11 @@ func use_item() -> void:
 			Game.take_slot(Game.S.inv, Game.S.sel, 1)
 			consume(sid)
 		"medkit": Game.take("medkit"); hp = minf(100.0, hp + 55.0); Sfx.play("pick"); Game.say("Patched up.", Color("a8f08a"))
+		"coffee": Game.take("coffee"); fx["energizing"] = 90.0; stamina = 1.0; Sfx.play("munch"); Game.say("Buzzing.", Color("a8f08a"))
+		"soup": Game.take("soup"); hp = minf(100.0, hp + 45.0); Sfx.play("munch"); Game.say(["Tastes like Tuesday.", "Crunchy. Soup should not be crunchy."][randi() % 2])
+		"spray": Game.say("Find a graffiti wall. There are three in the middle of every district.")
+		"sewer_key": Game.say("Opens every manhole in town. Look for them on the map.")
+		"barrel": Game.say("Best kept away from open flames until you reach Marmaduke Manor.")
 		"burger": Game.take("burger"); hp = minf(100.0, hp + 20.0); stamina = 1.0; Sfx.play("munch")
 		_:
 			if Data.BOARDS.has(h.id): toggle_board()

@@ -89,7 +89,7 @@ func raise(lv: int) -> void:
 func crime(kind: String, pos: Vector3, victim = null) -> void:
 	if not raid.is_empty(): Game.S.heat = minf(100.0, Game.S.heat + 1.0)
 	var vr: String = victim.role if victim else ""
-	if vr == "goon" and kind != "shots": return
+	if vr in ["goon", "rival", "gremlin"] and kind != "shots": return
 	var cop_near := false
 	var wit := 0
 	for n in get_tree().get_nodes_in_group("npc"):
@@ -285,7 +285,7 @@ func _raid_lost() -> void:
 	var p: Dictionary = Game.S.props[raid.pid]
 	var gone := 0
 	for i in p.slots.size():
-		if p.slots[i] != null and randf() < 0.35: p.slots[i] = null; gone += 1
+		if p.slots[i] != null and not Data.STATIONS[p.slots[i].t].has("proof") and randf() < 0.35: p.slots[i] = null; gone += 1
 	for i in p.stash.size():
 		if p.stash[i] != null and (p.stash[i].id == "prod" or randf() < 0.4): gone += p.stash[i].n; p.stash[i] = null
 	for s in p.staff: s.jail = Game.S.day + 1
@@ -304,6 +304,7 @@ func _raid_end() -> void:
 # ------------------------------------------------------------------ rival crew
 func ambush() -> void:
 	var P = Game.player
+	if Game.S.beat or Game.S.day < Game.S.truce or P.global_position.y < -10.0: return
 	var n = 1 + randi() % (2 + Game.S.lvl / 15)
 	var a := randf() * TAU
 	for k in n:

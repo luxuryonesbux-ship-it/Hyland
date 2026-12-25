@@ -8,9 +8,13 @@ var _body: Control
 var app := "Messages"
 var tick := 0.0
 var live: Callable
+var x: Extras
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	x = Extras.new()
+	x.P = self
+	add_child(x)
 	Game.prop_changed.connect(func(_p): if live.is_valid() and hud.modal(): live.call())
 
 func _process(d: float) -> void:
@@ -165,6 +169,7 @@ func _buy_row(id: String, discount := 1.0) -> Control:
 	var p := int(ceil(d.p * discount))
 	var ok: bool = Game.S.lvl >= d.get("lvl", 0)
 	var sub := Game.money(p) if ok else "Needs %s" % Data.lv_name(d.lvl)
+	if id == "barrel" and not Game.S.ready: ok = false; sub = "\"Come back when you've earned a grudge.\""
 	if Data.MIXERS.has(id): sub += "   adds " + Data.EFFECTS[d.e].n
 	var buy := func(n: int) -> void:
 		var it := Game.mk(id, n)
@@ -187,7 +192,7 @@ func shop(title: String, stock: Array, _id: String) -> void:
 				"@props":
 					for pid in Data.PROPS:
 						var d: Dictionary = Data.PROPS[pid]
-						other.add_child(UI.card(UI.row([UI.col([UI.lab(d.n, 16), UI.lab("%d station slots, %d employees, %d cars, %s" % [d.slots, d.staff, d.cars, Data.district_at(Data.lot_center(d.lot)).n], 12, UI.DIM)], 0), UI.btn("Owned" if Game.S.props[pid].own else "Buy " + Game.money(d.p) + (" (bank)" if d.bank else ""), func(): Game.world.buy_prop(pid); re(), UI.GREEN, 190, not Game.S.props[pid].own)])))
+						other.add_child(UI.card(UI.row([UI.col([UI.lab(d.n, 16), UI.lab("%d station slots, %d employees, %d cars, %s" % [d.slots, d.staff, d.cars, Data.district_at(Data.lot_center(d.lot)).n if not d.has("at") else "the sewers"], 12, UI.DIM)], 0), UI.btn("Owned" if Game.S.props[pid].own else ("Occupied" if d.has("beat") and not Game.S.beat else "Buy " + Game.money(d.p) + (" (bank)" if d.bank else "")), func(): Game.world.buy_prop(pid); re(), UI.GREEN, 190, not Game.S.props[pid].own and (Game.S.beat or not d.has("beat")))])))
 					for bid in Data.BIZ: other.add_child(_biz_row(bid))
 				"@cars":
 					for v in Data.VEHICLES:
@@ -216,6 +221,11 @@ func shop(title: String, stock: Array, _id: String) -> void:
 					other.add_child(_look_row("Beard ($15)", "beard", ["None", "Stache", "Chin", "Fancy"], [0, 1, 2, 3], 15))
 					var r := UI.row([UI.grow(UI.lab("Dye ($20)", 15))])
 					for c in ["2a1e16", "5a3a22", "a86b32", "d9b25a", "b5452a", "4ab0a8", "ff5ac8"]: r.add_child(_swatch(c, func(): if Game.pay(20): Game.S.looks.hc = c; Game.player.rebuild_look()))
+					other.add_child(UI.card(r))
+				"@tattoo":
+					other.add_child(_look_row("Design ($80)", "tat", Data.TATTOOS, range(Data.TATTOOS.size()), 80))
+					var r := UI.row([UI.grow(UI.lab("Ink ($20)", 15))])
+					for c in ["1c2a3a", "1a1a1c", "7a1f26", "1f5a3a", "3f3f9e", "c98a2e"]: r.add_child(_swatch(c, func(): if Game.pay(20): Game.S.looks.ink = c; Game.player.rebuild_look()))
 					other.add_child(UI.card(r))
 				"@staff": other.add_child(_hire())
 				_: g.add_child(_buy_row(id))
@@ -363,7 +373,7 @@ func station(pid: String, i: int) -> void:
 	var s: Dictionary = p.slots[i]
 	var d: Dictionary = Data.STATIONS[s.t]
 	open(d.n, Vector2(560, 330), func(b):
-		var busy: bool = s.get("seed", "") != "" or s.get("out", null) != null
+		var busy: bool = s.get("seed", "") != "" or s.get("out", null) != null or (s.has("box") and s.box.any(func(q): return q != null))
 		if d.k in ["pot", "mush"]:
 			b.add_child(UI.lab("Soil uses left: %d" % s.soil, 14))
 			if s.seed != "":
@@ -524,7 +534,7 @@ func lab(pid: String, i: int) -> void:
 			else: re(), Color("ffb052"))))
 
 # ------------------------------------------------------------------ phone
-const APPS := ["Messages", "Products", "Map", "Supplier", "Delivery", "Bank", "Dealers", "Properties", "Journal"]
+const APPS := ["Messages", "Products", "Map", "Supplier", "Delivery", "Bank", "Contacts", "Dealers", "Properties", "Journal"]
 
 func phone() -> void:
 	open("Phone  %s" % Game.clock_text(), Vector2(1000, 500), func(b):
@@ -545,6 +555,11 @@ func phone() -> void:
 		b.add_child(r))
 
 func _app_messages(v: Control) -> void:
+	if not Game.S.tribute.is_empty():
+		v.add_child(UI.card(UI.row([UI.col([UI.lab("Boss Marmaduke demands %s" % Game.money(Game.S.tribute.amt), 15), UI.lab("Pay for four quiet days, or expect a visit. Expires tonight.", 12, UI.DIM)], 0), UI.btn("Pay", func(): Game.events.pay_tribute(); re(), UI.GOLD, 80), UI.btn("Refuse", func(): Game.events.refuse(); re(), UI.RED, 90)]), Color(0.7, 0.4, 1.0, 0.18)))
+	if Game.events.group_live():
+		var g: Dictionary = Game.S.group
+		v.add_child(UI.card(UI.row([UI.col([UI.lab("%s want %d units" % [Data.GROUPS[g.g].n, g.want], 15), UI.lab("%s, until 11 PM today" % Data.district(g.d).n, 12, UI.DIM)], 0), UI.btn("GPS", func(): Game.S.way = Game.events.group_pos(); Game.say("Waypoint set."))]), Color(0.4, 0.95, 0.7, 0.14)))
 	for o in Game.S.orders:
 		var c: Dictionary = Game.S.cust[o.c]
 		var have := 0
@@ -590,14 +605,24 @@ func _app_products(v: Control) -> void:
 		v.add_child(UI.card(UI.row([Slot.make(Game.mk_prod(id, 2, 1), func(): pass, 50), UI.col([UI.lab(s.n, 16), UI.fx_line(s.fx)], 0), UI.col([UI.lab("Market %s" % Game.money(Game.market(id)), 11, UI.DIM), UI.row([UI.btn("-", func(): s.price = maxi(1, s.price - step); re(), Color.WHITE, 38), UI.lab(Game.money(s.price), 16, UI.GREEN), UI.btn("+", func(): s.price = mini(s.price + step, Game.market(id) * 2); re(), Color.WHITE, 38)], 5)], 0), UI.btn("Listed" if s.list else "Unlisted", func(): s.list = not s.list; re(), UI.GREEN if s.list else UI.DIM, 92)])))
 
 func _app_supplier(v: Control) -> void:
-	v.add_child(UI.lab("Pay cash now. Shipment lands at a dead drop in about an hour.", 13, UI.DIM))
+	var S: Dictionary = Game.S
+	var lim: int = 150 + S.lvl * 150
+	v.add_child(UI.lab("Shipments land at a dead drop in about an hour.", 13, UI.DIM))
+	v.add_child(UI.card(UI.row([UI.btn("Pay cash" if not S.credit else "Pay later", func(): S.credit = not S.credit; re(), UI.BLUE if S.credit else UI.GREEN, 110), UI.grow(UI.lab("You owe %s of %s credit%s" % [Game.money(S.debt), Game.money(lim), "" if S.debt == 0 else ", due by day %d" % (S.debt_day + 5)], 13, UI.DIM if S.debt == 0 else UI.GOLD)), UI.btn("Pay it off", func():
+		if Game.pay(S.debt, false, true): S.debt = 0; Game.say("Debt cleared.", UI.GREEN); re(), UI.GOLD, 110, S.debt > 0)])))
 	for id in Data.SUPPLIER:
 		var d: Dictionary = Data.ITEMS[id]
 		var ok: bool = Game.S.lvl >= d.lvl
 		var buy := func(n: int) -> void:
 			if Game.S.drops.size() >= 4: Game.say("Too many shipments waiting. Go pick some up.", UI.RED); return
-			if Game.pay(d.p * n, false, true):
-				var open_: Array = range(6).filter(func(k): return not Game.S.drops.any(func(x): return x.i == k))
+			var paid := false
+			if S.credit:
+				if S.debt + d.p * n > lim: Game.say("That's over your credit limit.", UI.RED); return
+				if S.debt == 0: S.debt_day = S.day
+				S.debt += d.p * n; paid = true
+			else: paid = Game.pay(d.p * n, false, true)
+			if paid:
+				var open_: Array = range(Data.DROPS.size()).filter(func(k): return not Game.S.drops.any(func(x): return x.i == k))
 				var cheap: bool = Game.S.stats.deals < 6
 				Game.S.drops.append({"i": open_[randi() % open_.size()] if not cheap else ([0, 4].filter(func(k): return k in open_) + open_)[0], "at": Game.abs_min() + (25 if cheap else 60), "ready": false, "items": [Game.mk(id, n)]})
 				Game.quest("supplier")
@@ -644,13 +669,37 @@ func _app_bank(v: Control) -> void:
 		var o: Dictionary = Game.S.biz[id]
 		v.add_child(UI.card(UI.row([UI.col([UI.lab(Data.BIZ[id].n, 15), UI.lab("In the wash %s of %s" % [Game.money(o.wash), Game.money(Data.BIZ[id].cap)] if o.own else "Not owned (%s)" % Game.money(Data.BIZ[id].p), 12, UI.DIM)], 0), UI.btn("GPS", func(): Game.S.way = Game.world.city.spots[id]; Game.say("Waypoint set."))])))
 
+func _app_contacts(v: Control) -> void:
+	for d in Data.DISTRICTS:
+		v.add_child(UI.lab(d.n, 14, UI.GOLD if Game.S.lvl >= d.lvl else UI.DIM))
+		for n in Data.CUST_NAMES[d.id]:
+			var c: Dictionary = Game.S.cust[n]
+			var st: String = "Customer" if c.on else ("Not a customer yet" if Game.S.lvl >= d.lvl else "Needs " + Data.lv_name(d.lvl))
+			if c.on and c.get("dl", "") != "": st = "Served by " + Data.DEALERS[c.dl].n
+			if c.dead >= Game.S.day: st = "In the hospital"
+			v.add_child(UI.card(UI.row([UI.col([UI.lab(n, 15), UI.lab("%s, wants %s or better" % [st, Data.QUALITY[c.min_q]], 12, UI.GREEN if c.on else UI.DIM), UI.fx_line(c.pref)], 0), UI.col([UI.lab("Trust", 11, UI.DIM), UI.bar(c.rel / 5.0, Color("ff7ac0"), 7), UI.lab("Hooked", 11, UI.DIM), UI.bar(c.add, UI.GOLD, 7)], 2)])))
+
+func _assign(id: String) -> void:
+	var d: String = Data.DEALERS[id].d
+	open("Who does %s look after?" % Data.DEALERS[id].n, Vector2(640, 420), func(b):
+		var mine: int = Game.S.cust.values().filter(func(c): return c.get("dl", "") == id).size()
+		b.add_child(UI.lab("Assigned customers stop texting you and buy from %s instead. %d of 10 taken." % [Data.DEALERS[id].n, mine], 13, UI.DIM, true))
+		var v := UI.col([])
+		for n in Game.S.cust:
+			var c: Dictionary = Game.S.cust[n]
+			if not c.on or c.d != d: continue
+			var on: bool = c.get("dl", "") == id
+			v.add_child(UI.card(UI.row([UI.grow(UI.lab(n, 15)), UI.btn("Assigned" if on else "Assign", func(): c.dl = "" if on else id; re(), UI.GREEN if on else Color.WHITE, 110, on or mine < 10)])))
+		if v.get_child_count() == 0: v.add_child(UI.lab("No customers in %s yet. Hand out samples there first." % Data.district(d).n, 14, UI.RED))
+		b.add_child(UI.scroll(v, Vector2(600, 280))))
+
 func _app_dealers(v: Control) -> void:
 	for id in Data.DEALERS:
 		var d: Dictionary = Data.DEALERS[id]
 		var o: Dictionary = Game.S.dealers[id]
 		var units := 0
 		for s in o.stock: units += s.n * Data.PACK_UNITS[s.pk]
-		v.add_child(UI.card(UI.row([UI.col([UI.lab("%s, %s" % [d.n, Data.district(d.d).n], 15), UI.lab("%d units in stock, %d sold" % [units, o.sold] if o.own else "Hire for %s at %s" % [Game.money(d.fee), Data.lv_name(d.lvl)], 12, UI.DIM)], 0), UI.lab(Game.money(o.cash) if o.own else "", 16, UI.GREEN), UI.btn("GPS", func(): var n: NPC = Game.world.pop.find(id); if n: Game.S.way = n.global_position; Game.say("Waypoint set."))])))
+		v.add_child(UI.card(UI.row([UI.col([UI.lab("%s, %s" % [d.n, Data.district(d.d).n], 15), UI.lab("%d units in stock, %d sold" % [units, o.sold] if o.own else "Hire for %s at %s" % [Game.money(d.fee), Data.lv_name(d.lvl)], 12, UI.DIM)], 0), UI.lab(Game.money(o.cash) if o.own else "", 16, UI.GREEN), UI.btn("Customers", func(): _assign(id), UI.BLUE, 100, o.own), UI.btn("GPS", func(): var n: NPC = Game.world.pop.find(id); if n: Game.S.way = n.global_position; Game.say("Waypoint set."))])))
 
 func _app_properties(v: Control) -> void:
 	for pid in Data.PROPS:
@@ -662,6 +711,8 @@ func _app_properties(v: Control) -> void:
 			var r := UI.row([UI.grow(UI.lab("%s (%s) %s" % [st.n, Data.STAFF[st.r].n, "in jail" if jail else ("working" if st.get("paid", false) else "unpaid")], 13))])
 			if jail: r.add_child(UI.btn("Bail $500", func(): if Game.pay(500): st.jail = 0; re(), UI.RED))
 			if st.r == "handler": r.add_child(UI.btn("Ships to dealers: %s" % ("on" if st.get("ship", false) else "off"), func(): st.ship = not st.get("ship", false); re(), UI.GREEN if st.get("ship", false) else Color.WHITE))
+			var room: Array = Data.PROPS.keys().filter(func(k): return k != pid and Game.S.props[k].own and Game.S.props[k].staff.size() < Data.PROPS[k].staff)
+			if not room.is_empty() and not jail: r.add_child(UI.btn("Move to %s" % Data.PROPS[room[0]].n, func(): p.staff.erase(st); Game.S.props[room[0]].staff.append(st); Game.world.respawn_staff(); re()))
 			r.add_child(UI.btn("Fire", func(): p.staff.erase(st); Game.world.respawn_staff(); re(), UI.RED))
 			c.add_child(r)
 		v.add_child(UI.card(c))
@@ -675,5 +726,11 @@ func _app_journal(v: Control) -> void:
 		v.add_child(UI.card(UI.row([UI.grow(UI.lab(q.t, 14, UI.GREEN if i < S.quest else (Color.WHITE if i == S.quest else UI.DIM), true)), UI.lab("Done" if i < S.quest else "+%d XP%s" % [q.xp, "  " + Game.money(q.r) if q.r > 0 else ""], 12, UI.DIM)])))
 	v.add_child(UI.lab("Deals %d    Units sold %d    Earned %s    Raids repelled %d    Heat %d%%" % [S.stats.deals, S.stats.sold, Game.money(S.stats.earned), S.stats.raids, int(S.heat)], 13, UI.DIM, true))
 	v.add_child(UI.btn("Save game", func(): Game.say("Game saved." if Game.save_game() else "Save failed.", UI.GREEN), Color.WHITE, 150))
+	var bl: Array = Game.events.badges()
+	v.add_child(UI.lab("Achievements  %d / %d" % [S.ach.size(), bl.size()], 14, UI.GOLD))
+	var ag := GridContainer.new()
+	ag.columns = 2
+	for a in bl: ag.add_child(UI.card(UI.col([UI.lab(a[0], 14, UI.GOLD if S.ach.has(a[0]) else UI.DIM), UI.lab(a[1], 11, UI.DIM)], 0)))
+	v.add_child(ag)
 	v.add_child(UI.lab("District unlocks", 14, UI.GOLD))
 	for d in Data.DISTRICTS: v.add_child(UI.lab("%s: %s" % [d.n, "open" if S.lvl >= d.lvl else "needs " + Data.lv_name(d.lvl)], 13, UI.GREEN if S.lvl >= d.lvl else UI.DIM))

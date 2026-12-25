@@ -36,16 +36,20 @@ func setup(parent: Node3D) -> void:
 	dec_mm = _mm(q, MAX_DECALS, true)
 	drop_mm = _mm(null, MAX_DROPS, false)
 	var s := MeshKit.new()
-	s.ball(Vector3.ZERO, Vector3(0.022, 0.022, 0.022), Color.WHITE, 5, 3)
-	drop_mm.mesh = s.mesh(MeshKit.shiny())
+	s.ball(Vector3.ZERO, Vector3(0.011, 0.011, 0.011), Color.WHITE, 7, 5)
+	var wet := StandardMaterial3D.new()       # dark and wet, without the pale rim a glossy material picks up from the sky
+	wet.vertex_color_use_as_albedo = true
+	wet.vertex_color_is_srgb = true
+	wet.roughness = 0.32
+	wet.metallic_specular = 0.25
+	drop_mm.mesh = s.mesh(wet)
 	drop_mm.instance_count = MAX_DROPS
-	var p := MeshKit.new()
-	p.ball(Vector3.ZERO, Vector3.ONE, Color.WHITE, 7, 5)
-	var pm := StandardMaterial3D.new()
-	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pm.vertex_color_use_as_albedo = true
-	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smoke_mm = _mm(p.mesh(pm), 64, false)
+	var p := QuadMesh.new()
+	p.size = Vector2(3.0, 3.0)
+	var pm := ShaderMaterial.new()
+	pm.shader = load("res://shaders/puff.gdshader")
+	p.material = pm
+	smoke_mm = _mm(p, 64, false)
 	for mm in [drop_mm, smoke_mm]:
 		for i in mm.instance_count: mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.0001), Vector3(0, -50, 0)))
 	for i in MAX_DECALS: dec_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.0001), Vector3(0, -50, 0)))

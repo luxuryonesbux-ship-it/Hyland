@@ -28,9 +28,10 @@ func _draw() -> void:
 			var open_: bool = Game.S.lvl >= d.lvl
 			draw_rect(Rect2(_to(c - Vector3(31, 0, 31)), Vector2(62, 62) * k), d.col.darkened(0.45 if open_ else 0.75))
 	for d in Data.DISTRICTS:
-		var c := Vector3(-Data.HX + (d.c * 2 + 1) * Data.S, 0, -Data.HZ + (d.r * 2 + 1) * Data.S)
+		var c := Vector3(-Data.HX + (d.c + 0.5) * Data.D * Data.S, 0, -Data.HZ + (d.r + 0.5) * Data.D * Data.S)
 		var lock: bool = Game.S.lvl < d.lvl
 		draw_string(f, _to(c) + Vector2(-90, 0), d.n.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 180, 15, Color(1, 1, 1, 0.55))
+		if not lock and Game.events.active(d.id): draw_string(f, _to(c) + Vector2(-90, 16), "Marmaduke %d%%" % int(ceil(Game.S.inf[d.id] * 100)), HORIZONTAL_ALIGNMENT_CENTER, 180, 11, Color("d8a8ff"))
 		if lock: draw_string(f, _to(c) + Vector2(-90, 16), "needs " + Data.lv_name(d.lvl), HORIZONTAL_ALIGNMENT_CENTER, 180, 11, Color(1, 0.6, 0.5, 0.8))
 	var used: Array = []
 	for m in hud.map_marks():

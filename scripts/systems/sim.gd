@@ -41,8 +41,8 @@ func light_mult(slots: Array, i: int) -> float:
 	return m
 
 func near_kind(slots: Array, i: int, kind: String) -> bool:
-	for k in range(maxi(0, i - 2), mini(slots.size(), i + 3)):
-		if slots[k] != null and Data.STATIONS[slots[k].t].k == kind: return true
+	for k in range(maxi(0, i - 5), mini(slots.size(), i + 6)):
+		if slots[k] != null and Data.STATIONS[slots[k].t].k == kind and absi(k - i) <= int(Data.STATIONS[slots[k].t].get("reach", 2)): return true
 	return false
 
 func _tick_prop(pid: String, p: Dictionary) -> void:
@@ -53,6 +53,9 @@ func _tick_prop(pid: String, p: Dictionary) -> void:
 		var def: Dictionary = Data.STATIONS[s.t]
 		match def.k:
 			"pot":
+				if s.soil <= 0 and near_kind(p.slots, i, "pourer"):
+					for x in ["soil3", "soil2", "soil1"]:
+						if s.soil <= 0 and Game.take_from(p.stash, x): s.soil = {"soil1": 1, "soil2": 2, "soil3": 3}[x]; upd = true
 				if s.get("seed", "") == "": continue
 				if near_kind(p.slots, i, "sprinkler"): s.water = maxf(s.water, 0.8)
 				if s.water > 0.0 and s.grow < 1.0:
@@ -65,7 +68,7 @@ func _tick_prop(pid: String, p: Dictionary) -> void:
 				if s.grow < 1.0:
 					s.grow = minf(1.0, s.grow + (1.0 if near_kind(p.slots, i, "ac") else 0.35) / 280.0)
 					upd = true
-			"mix", "chem", "oven", "cauldron", "rack":
+			"mix", "chem", "oven", "cauldron", "rack", "spawn":
 				if s.get("left", 0.0) > 0.0:
 					s.left = maxf(0.0, s.left - 1.0)
 					if s.left <= 0.0:
@@ -79,7 +82,11 @@ static func new_station(t: String) -> Dictionary:
 	match Data.STATIONS[t].k:
 		"pot": s.merge({"soil": 0, "seed": "", "water": 0.0, "grow": 0.0, "q": 0, "yb": 0, "fspd": 1.0, "fed": []})
 		"mush": s.merge({"soil": 0, "seed": "", "grow": 0.0, "q": 1})
-		"mix", "chem", "oven", "cauldron", "rack": s.merge({"left": 0.0, "out": null})
+		"mix", "chem", "oven", "cauldron", "rack", "spawn": s.merge({"left": 0.0, "out": null})
+		"store":
+			var bx: Array = []
+			for i in Data.STATIONS[t].cap: bx.append(null)
+			s.box = bx
 	return s
 
 func add_trash(pid: String, n := 1) -> void:
@@ -104,7 +111,7 @@ func active_customers() -> Array:
 	var out: Array = []
 	for n in Game.S.cust:
 		var c: Dictionary = Game.S.cust[n]
-		if c.on and c.dead < Game.S.day and Game.S.lvl >= Data.district(c.d).lvl: out.append(n)
+		if c.on and c.get("dl", "") == "" and c.dead < Game.S.day and Game.S.lvl >= Data.district(c.d).lvl: out.append(n)
 	return out
 
 func listed() -> Array:
@@ -116,6 +123,8 @@ func _hourly(h: int) -> void:
 	if not prods.is_empty() and h < 26:
 		for n in active_customers():
 			var c: Dictionary = S.cust[n]
+			if c.get("dl", "") != "": continue                                   # one of your dealers looks after them
+			if Game.rng.randf() < float(S.inf.get(c.d, 0.0)) * 0.25: continue     # bought from the Marmadukes instead
 			var busy: bool = S.orders.any(func(o): return o.c == n)
 			var gap := Game.abs_min() - int(c.last)
 			if not busy and gap > 300 and Game.rng.randf() < 0.22 + c.add * 0.4 + c.rel * 0.03: make_order(n, prods)
@@ -141,7 +150,7 @@ func make_order(n: String, prods: Array) -> void:
 		w += 1
 		if w > 3: return
 	c.last = Game.abs_min()
-	S.orders.append({"c": n, "s": best, "u": units, "p": int(maxf(1, S.strains[best].price * units * lerpf(1.0, pay, 0.8))), "w": w, "day": day, "at": Game.abs_min(), "st": "new", "loc": Game.rng.randi() % 6})
+	S.orders.append({"c": n, "s": best, "u": units, "p": int(maxf(1, S.strains[best].price * units * lerpf(1.0, pay, 0.8))), "w": w, "day": day, "at": Game.abs_min(), "st": "new", "loc": Game.rng.randi() % (8 if S.stats.deals < 4 else 32)})
 	Game.text_msg(n, ["Hey, can I get %d %s?", "Need %d %s, it's an emergency (it's not).", "You got %d %s? My aunt is visiting."][Game.rng.randi() % 3] % [units, S.strains[best].n])
 
 func counter(o: Dictionary, units: int, price: int) -> bool:
@@ -183,6 +192,8 @@ func complete_order(o: Dictionary) -> Dictionary:
 	var ap := Game.appeal(o.s, q, c)
 	if good: pay += int(o.p * clampf(ap - 0.6, 0.0, 0.3))
 	else: pay = int(pay * 0.7)
+	var wet: bool = Game.weather in Events.RAINY
+	if wet: pay = int(pay * 1.1); Game.say("Rainy day bonus: +10%", UI.BLUE)
 	c.rel = clampf(c.rel + (0.35 if good else -0.15) + ap * 0.2, 0.0, 5.0)
 	c.add = clampf(c.add + 0.05, 0.0, 1.0)
 	S.orders.erase(o)
@@ -214,7 +225,8 @@ func give_sample(n: String) -> Dictionary:
 # ------------------------------------------------------------------ dealers
 func _dealer_sell(id: String, d: Dictionary) -> void:
 	var dist: Dictionary = Data.district(Data.DEALERS[id].d)
-	var n := 1 + Game.rng.randi() % 2
+	var mine: int = Game.S.cust.values().filter(func(c): return c.get("dl", "") == id).size()
+	var n := (Game.rng.randi() % 2) + (1 if mine == 0 else ceili(mine * 0.6))
 	for k in n:
 		if d.stock.is_empty(): break
 		var i = Game.rng.randi() % d.stock.size()
