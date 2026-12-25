@@ -1,0 +1,7 @@
+.godot/
+build/
+android/
+*.tmp
+__pycache__/
+*.raw
+.import/
